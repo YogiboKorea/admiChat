@@ -29,6 +29,8 @@ const chuseokEvent = require('./chuseokEvent'); // 「추석 AI 사진관」 이
 const choiceVote = require('./choiceVote'); // 「이미지 인기투표」 모듈 (2026.09)
 const pokemonReview = require('./pokemonReview'); // 「포켓몬 SNS 포토리뷰」 모듈 (2026.10)
 const eventHide = require('./eventHide'); // 특정 회원·그 IP 에 이벤트 영역 숨김 판정 (2026.11)
+const recentCoupon = require('./recentCoupon'); // 「최근 본 상품 쿠폰」 이벤트 — 1차 쿠폰, 카카오 공유 시 2차 랜덤 적립금 (2026.11)
+const winterDraw = require('./winterDraw'); // 「윈터페스타 쇼핑지원금 뽑기」 — 1회차 쿠폰(구매이력·최근 본 상품), 카카오 공유 시 2회차 적립금 (2026.12)
 const onOrder = require('./onOrder'); // onOrder 서버에서 옮겨 온 온라인 판매현황·팝업스토어 API (2026.10)
 const tokenKeepalive = require('./tokenKeepalive'); // Cafe24 토큰 매시 선제 갱신 — yChat이 하던 일 (2026.10)
 // 요기보 매거진(일본 블로그 → 국내 매거진) 모듈은 initialize()에서 불러온다 — 로드 실패가 서버 전체를 멈추지 않도록
@@ -2926,66 +2928,67 @@ app.post('/api/yogibo-jp-news/:id/thumbnail-upload', upload.single('file'), asyn
 });
 
 
-//적립금 지급 이벤트 03월12일 3천원지급
-// ========== [추가] 1회성 적립금 지급 이벤트 API ==========
-app.post('/api/event/one-time-reward', async (req, res) => {
-  const { memberId } = req.body;
-
-  // 1. 파라미터 유효성 검사 (비회원 guest_ 필터링)
-  if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
-    return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
-  }
-
-  const amount = 3000; // 지급할 적립금
-
-  try {
-    const collection = db.collection('event_onetime_rewards');
-
-    // 2. 중복 참여 확인
-    const alreadyParticipated = await collection.findOne({ memberId });
-    if (alreadyParticipated) {
-      return res.status(400).json({ success: false, message: '이미 적립 혜택을 받으셨습니다.' });
-    }
-
-    // 3. Cafe24 API로 포인트 적립
-    const payload = {
-      shop_no: 1,
-      request: {
-        member_id: memberId,
-        order_id: null,
-        amount: amount,
-        type: 'increase',
-        reason: '이벤트 3,000원 적립금 1회 지급'
-      }
-    };
-
-    await apiRequest(
-      'POST',
-      `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`,
-      payload
-    );
-
-    // 4. 적립 성공 시 참여 기록 저장 (KST 기준)
-    const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-    await collection.insertOne({
-      memberId,
-      amount,
-      participatedAt: nowKST
-    });
-
-    return res.json({ success: true, message: '🎉 3,000원 적립금이 지급되었습니다!' });
-
-  } catch (err) {
-    console.error('포인트 지급 오류:', err);
-
-    // Unique Index 충돌 에러 처리 (동시성 방어)
-    if (err.code === 11000) {
-      return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.' });
-    }
-
-    return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' });
-  }
-});
+// [종료된 이벤트 — 2026-12-01 주석 처리. 다시 쓰려면 이 블록의 줄 앞 "// " 를 지우면 됨] 1회성 적립금 (03/12)
+// //적립금 지급 이벤트 03월12일 3천원지급
+// // ========== [추가] 1회성 적립금 지급 이벤트 API ==========
+// app.post('/api/event/one-time-reward', async (req, res) => {
+  // const { memberId } = req.body;
+//
+  // // 1. 파라미터 유효성 검사 (비회원 guest_ 필터링)
+  // if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
+    // return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
+  // }
+//
+  // const amount = 3000; // 지급할 적립금
+//
+  // try {
+    // const collection = db.collection('event_onetime_rewards');
+//
+    // // 2. 중복 참여 확인
+    // const alreadyParticipated = await collection.findOne({ memberId });
+    // if (alreadyParticipated) {
+      // return res.status(400).json({ success: false, message: '이미 적립 혜택을 받으셨습니다.' });
+    // }
+//
+    // // 3. Cafe24 API로 포인트 적립
+    // const payload = {
+      // shop_no: 1,
+      // request: {
+        // member_id: memberId,
+        // order_id: null,
+        // amount: amount,
+        // type: 'increase',
+        // reason: '이벤트 3,000원 적립금 1회 지급'
+      // }
+    // };
+//
+    // await apiRequest(
+      // 'POST',
+      // `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`,
+      // payload
+    // );
+//
+    // // 4. 적립 성공 시 참여 기록 저장 (KST 기준)
+    // const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+    // await collection.insertOne({
+      // memberId,
+      // amount,
+      // participatedAt: nowKST
+    // });
+//
+    // return res.json({ success: true, message: '🎉 3,000원 적립금이 지급되었습니다!' });
+//
+  // } catch (err) {
+    // console.error('포인트 지급 오류:', err);
+//
+    // // Unique Index 충돌 에러 처리 (동시성 방어)
+    // if (err.code === 11000) {
+      // return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.' });
+    // }
+//
+    // return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' });
+  // }
+// });
 // API - 뉴스레터 조회수 증가
 app.post('/api/yogibo-jp-news/:id/view', async (req, res) => {
   try {
@@ -5504,110 +5507,111 @@ app.get('/api/raffle/admin/fix-missing', async (req, res) => {
 });
 
 
-// ========== [추가] 카트 페이지 1회성 적립금 지급 이벤트 (03월12일 3천원) ==========
-// 테스트 계정 — 이미 받았어도 매번 지급된다 (이벤트가 살아있는지 언제든 확인하는 용도)
-// 지금은 이 계정만 지급된다. 전체 오픈할 때는 지급 API의 1-1 검사만 지우고 예외는 남겨둔다
-const CART_EVENT_TEST_IDS = ['testid'];
-
-// 참여 여부 조회
-app.get('/api/event/cart-reward/status', async (req, res) => {
-  const { memberId } = req.query;
-
-  if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
-    return res.status(400).json({ success: false, message: '유효하지 않은 회원 ID입니다.' });
-  }
-
-  try {
-    const collection = db.collection('yogiboCartEvent');
-    const alreadyParticipated = await collection.findOne({ memberId });
-    if (alreadyParticipated) {
-      return res.json({ success: true, alreadyDone: true });
-    }
-    return res.json({ success: true, alreadyDone: false });
-  } catch (err) {
-    console.error('[카트이벤트] 상태 조회 오류:', err);
-    return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다.' });
-  }
-});
-
-// 적립금 지급
-app.post('/api/event/cart-reward', async (req, res) => {
-  const { memberId } = req.body;
-
-  // 1. 비회원(guest_) 및 파라미터 유효성 검사
-  if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
-    return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
-  }
-
-  const isTestId = CART_EVENT_TEST_IDS.includes(memberId);
-
-  // 1-1. 테스트 계정만 — 화면에서만 막으면 memberId 를 바꿔 직접 호출할 수 있다 (전체 오픈 시 이 검사만 삭제)
-  if (!isTestId) {
-    return res.status(403).json({ success: false, message: '진행 중인 이벤트가 아닙니다.' });
-  }
-
-  const amount = 3000;
-
-  try {
-    const collection = db.collection('yogiboCartEvent');
-
-    // 2. 중복 참여 확인 (테스트 계정은 건너뜀)
-    if (!isTestId) {
-      const alreadyParticipated = await collection.findOne({ memberId });
-      if (alreadyParticipated) {
-        return res.status(400).json({ success: false, message: '이미 적립 혜택을 받으셨습니다.', alreadyDone: true });
-      }
-    }
-
-    // 3. Cafe24 API로 포인트 적립
-    const payload = {
-      shop_no: 1,
-      request: {
-        member_id: memberId,
-        order_id: null,
-        amount: amount,
-        type: 'increase',
-        reason: '카트 이벤트 3,000원 적립금 지급'
-      }
-    };
-
-    await apiRequest(
-      'POST',
-      `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`,
-      payload
-    );
-
-    // 4. 적립 성공 시 참여 기록 저장 (KST 기준)
-    const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-    //    테스트 계정은 기록이 이미 있어 insert 하면 unique 충돌이 나므로, 마지막 지급 시각만 덮어쓴다
-    if (isTestId) {
-      await collection.updateOne(
-        { memberId },
-        { $set: { amount, participatedAt: nowKST } },
-        { upsert: true }
-      );
-    } else {
-      await collection.insertOne({
-        memberId,
-        amount,
-        participatedAt: nowKST
-      });
-    }
-
-    console.log(`[카트이벤트] ${memberId} 적립금 ${amount}원 지급 완료${isTestId ? ' (테스트 계정)' : ''}`);
-    return res.json({ success: true, message: '🎉 3,000원 적립금이 지급되었습니다!' });
-
-  } catch (err) {
-    console.error('[카트이벤트] 포인트 지급 오류:', err);
-
-    // Unique Index 충돌 에러 처리 (동시성 방어)
-    if (err.code === 11000) {
-      return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
-    }
-
-    return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' });
-  }
-});
+// [종료된 이벤트 — 2026-12-01 주석 처리. 다시 쓰려면 이 블록의 줄 앞 "// " 를 지우면 됨] 카트 적립금 (04/10)
+// // ========== [추가] 카트 페이지 1회성 적립금 지급 이벤트 (03월12일 3천원) ==========
+// // 테스트 계정 — 이미 받았어도 매번 지급된다 (이벤트가 살아있는지 언제든 확인하는 용도)
+// // 지금은 이 계정만 지급된다. 전체 오픈할 때는 지급 API의 1-1 검사만 지우고 예외는 남겨둔다
+// const CART_EVENT_TEST_IDS = ['testid'];
+//
+// // 참여 여부 조회
+// app.get('/api/event/cart-reward/status', async (req, res) => {
+  // const { memberId } = req.query;
+//
+  // if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
+    // return res.status(400).json({ success: false, message: '유효하지 않은 회원 ID입니다.' });
+  // }
+//
+  // try {
+    // const collection = db.collection('yogiboCartEvent');
+    // const alreadyParticipated = await collection.findOne({ memberId });
+    // if (alreadyParticipated) {
+      // return res.json({ success: true, alreadyDone: true });
+    // }
+    // return res.json({ success: true, alreadyDone: false });
+  // } catch (err) {
+    // console.error('[카트이벤트] 상태 조회 오류:', err);
+    // return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다.' });
+  // }
+// });
+//
+// // 적립금 지급
+// app.post('/api/event/cart-reward', async (req, res) => {
+  // const { memberId } = req.body;
+//
+  // // 1. 비회원(guest_) 및 파라미터 유효성 검사
+  // if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
+    // return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
+  // }
+//
+  // const isTestId = CART_EVENT_TEST_IDS.includes(memberId);
+//
+  // // 1-1. 테스트 계정만 — 화면에서만 막으면 memberId 를 바꿔 직접 호출할 수 있다 (전체 오픈 시 이 검사만 삭제)
+  // if (!isTestId) {
+    // return res.status(403).json({ success: false, message: '진행 중인 이벤트가 아닙니다.' });
+  // }
+//
+  // const amount = 3000;
+//
+  // try {
+    // const collection = db.collection('yogiboCartEvent');
+//
+    // // 2. 중복 참여 확인 (테스트 계정은 건너뜀)
+    // if (!isTestId) {
+      // const alreadyParticipated = await collection.findOne({ memberId });
+      // if (alreadyParticipated) {
+        // return res.status(400).json({ success: false, message: '이미 적립 혜택을 받으셨습니다.', alreadyDone: true });
+      // }
+    // }
+//
+    // // 3. Cafe24 API로 포인트 적립
+    // const payload = {
+      // shop_no: 1,
+      // request: {
+        // member_id: memberId,
+        // order_id: null,
+        // amount: amount,
+        // type: 'increase',
+        // reason: '카트 이벤트 3,000원 적립금 지급'
+      // }
+    // };
+//
+    // await apiRequest(
+      // 'POST',
+      // `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`,
+      // payload
+    // );
+//
+    // // 4. 적립 성공 시 참여 기록 저장 (KST 기준)
+    // const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+    // //    테스트 계정은 기록이 이미 있어 insert 하면 unique 충돌이 나므로, 마지막 지급 시각만 덮어쓴다
+    // if (isTestId) {
+      // await collection.updateOne(
+        // { memberId },
+        // { $set: { amount, participatedAt: nowKST } },
+        // { upsert: true }
+      // );
+    // } else {
+      // await collection.insertOne({
+        // memberId,
+        // amount,
+        // participatedAt: nowKST
+      // });
+    // }
+//
+    // console.log(`[카트이벤트] ${memberId} 적립금 ${amount}원 지급 완료${isTestId ? ' (테스트 계정)' : ''}`);
+    // return res.json({ success: true, message: '🎉 3,000원 적립금이 지급되었습니다!' });
+//
+  // } catch (err) {
+    // console.error('[카트이벤트] 포인트 지급 오류:', err);
+//
+    // // Unique Index 충돌 에러 처리 (동시성 방어)
+    // if (err.code === 11000) {
+      // return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
+    // }
+//
+    // return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.' });
+  // }
+// });
 
 
 // ========== [SURVEY] 설문조사 응답 저장 & 조회 API ==========
@@ -5908,75 +5912,76 @@ app.get('/api/survey/download', async (req, res) => {
   }
 });
 
-// ========== [추가] 0428 전 고객 대상 적립금 이벤트 API ==========
-const EVENT_POINT_COLLECTION = 'yogiboPointEvent0428';
-const EVENT_POINT_AMOUNT = 5000; // 지급할 적립금
-
-// 참여 여부 조회 (로그인 시 페이지 로드에서 호출)
-app.get('/api/event/point0428/status', async (req, res) => {
-  const { memberId } = req.query;
-  if (!memberId || memberId.startsWith('guest_')) {
-    return res.json({ participated: false });
-  }
-  try {
-    const doc = await db.collection(EVENT_POINT_COLLECTION).findOne({ memberId });
-    console.log(`[0428적립금이벤트][STATUS] memberId=${memberId} | 참여여부=${!!doc}`);
-    res.json({ participated: !!doc });
-  } catch (err) {
-    console.error('[0428적립금이벤트] status 오류:', err);
-    res.status(500).json({ participated: false });
-  }
-});
-
-// 적립금 지급 (전 고객 대상 1회)
-app.post('/api/event/point0428/reward', async (req, res) => {
-  const { memberId } = req.body;
-
-  // 1. 유효성 검사
-  if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
-    return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
-  }
-
-  try {
-    const collection = db.collection(EVENT_POINT_COLLECTION);
-
-    // 2. 중복 참여 확인 (1인 1회 한정)
-    const alreadyDone = await collection.findOne({ memberId });
-    if (alreadyDone) {
-      return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
-    }
-
-    // 3. 바로 적립금 지급 실행
-    try {
-      await apiRequest('POST', `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`, {
-        shop_no: 1,
-        request: {
-          member_id: memberId,
-          order_id: null,
-          amount: EVENT_POINT_AMOUNT,
-          type: 'increase',
-          reason: '0428 깜짝 적립금 지급 이벤트'
-        }
-      });
-      console.log(`[0428적립금이벤트] ${memberId} 적립금 ${EVENT_POINT_AMOUNT}원 지급 완료`);
-    } catch (pointErr) {
-      console.error('[0428적립금이벤트] 적립금 발급 오류:', pointErr.response?.data || pointErr.message);
-      return res.status(500).json({ success: false, message: '적립금 지급 중 오류가 발생했습니다.' });
-    }
-
-    // 4. 발급 이력 저장
-    const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
-    await collection.insertOne({ memberId, pointAmount: EVENT_POINT_AMOUNT, participatedAt: nowKST });
-
-    return res.json({ success: true, message: `🎉 ${EVENT_POINT_AMOUNT.toLocaleString()}원 적립금이 발급되었습니다!` });
-  } catch (err) {
-    console.error('[0428적립금이벤트] 오류:', err);
-    if (err.code === 11000) {
-      return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
-    }
-    return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다.' });
-  }
-});
+// [종료된 이벤트 — 2026-12-01 주석 처리. 다시 쓰려면 이 블록의 줄 앞 "// " 를 지우면 됨] 0428 깜짝 적립금
+// // ========== [추가] 0428 전 고객 대상 적립금 이벤트 API ==========
+// const EVENT_POINT_COLLECTION = 'yogiboPointEvent0428';
+// const EVENT_POINT_AMOUNT = 5000; // 지급할 적립금
+//
+// // 참여 여부 조회 (로그인 시 페이지 로드에서 호출)
+// app.get('/api/event/point0428/status', async (req, res) => {
+  // const { memberId } = req.query;
+  // if (!memberId || memberId.startsWith('guest_')) {
+    // return res.json({ participated: false });
+  // }
+  // try {
+    // const doc = await db.collection(EVENT_POINT_COLLECTION).findOne({ memberId });
+    // console.log(`[0428적립금이벤트][STATUS] memberId=${memberId} | 참여여부=${!!doc}`);
+    // res.json({ participated: !!doc });
+  // } catch (err) {
+    // console.error('[0428적립금이벤트] status 오류:', err);
+    // res.status(500).json({ participated: false });
+  // }
+// });
+//
+// // 적립금 지급 (전 고객 대상 1회)
+// app.post('/api/event/point0428/reward', async (req, res) => {
+  // const { memberId } = req.body;
+//
+  // // 1. 유효성 검사
+  // if (!memberId || typeof memberId !== 'string' || memberId.startsWith('guest_')) {
+    // return res.status(400).json({ success: false, message: '로그인 후 참여 가능한 이벤트입니다.' });
+  // }
+//
+  // try {
+    // const collection = db.collection(EVENT_POINT_COLLECTION);
+//
+    // // 2. 중복 참여 확인 (1인 1회 한정)
+    // const alreadyDone = await collection.findOne({ memberId });
+    // if (alreadyDone) {
+      // return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
+    // }
+//
+    // // 3. 바로 적립금 지급 실행
+    // try {
+      // await apiRequest('POST', `https://${CAFE24_MALLID}.cafe24api.com/api/v2/admin/points`, {
+        // shop_no: 1,
+        // request: {
+          // member_id: memberId,
+          // order_id: null,
+          // amount: EVENT_POINT_AMOUNT,
+          // type: 'increase',
+          // reason: '0428 깜짝 적립금 지급 이벤트'
+        // }
+      // });
+      // console.log(`[0428적립금이벤트] ${memberId} 적립금 ${EVENT_POINT_AMOUNT}원 지급 완료`);
+    // } catch (pointErr) {
+      // console.error('[0428적립금이벤트] 적립금 발급 오류:', pointErr.response?.data || pointErr.message);
+      // return res.status(500).json({ success: false, message: '적립금 지급 중 오류가 발생했습니다.' });
+    // }
+//
+    // // 4. 발급 이력 저장
+    // const nowKST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Seoul' }));
+    // await collection.insertOne({ memberId, pointAmount: EVENT_POINT_AMOUNT, participatedAt: nowKST });
+//
+    // return res.json({ success: true, message: `🎉 ${EVENT_POINT_AMOUNT.toLocaleString()}원 적립금이 발급되었습니다!` });
+  // } catch (err) {
+    // console.error('[0428적립금이벤트] 오류:', err);
+    // if (err.code === 11000) {
+      // return res.status(400).json({ success: false, message: '이미 혜택을 받으셨습니다.', alreadyDone: true });
+    // }
+    // return res.status(500).json({ success: false, message: '서버 오류가 발생했습니다.' });
+  // }
+// });
 
 // ==============================
 // (1) 개인정보 수집·이용 동의(선택) 업데이트
@@ -6815,13 +6820,14 @@ app.delete('/api/warranty/promotions/:id', requireAdminPin, async (req, res) => 
     // 2-0. Cafe24 토큰 선제 갱신 — 매시 30분, 50분 안에 갱신됐으면 건너뜀 (yChat을 끄기 전에 이 서버가 이어받는다)
     tokenKeepalive.start({ getDb: () => db, collection: tokenCollectionName, refreshAccessToken });
 
-    // 2-0-1. [카트이벤트] yogiboCartEvent 컬렉션 Unique Index 보장 (동시성 방어)
-    try {
-      await db.collection('yogiboCartEvent').createIndex({ memberId: 1 }, { unique: true });
-      console.log('✅ yogiboCartEvent Unique Index 확인 완료');
-    } catch (idxErr) {
-      console.warn('⚠️ yogiboCartEvent Index 생성 경고:', idxErr.message);
-    }
+    // [종료된 이벤트 — 2026-12-01 주석 처리. 다시 쓰려면 이 블록의 줄 앞 "// " 를 지우면 됨] 카트 이벤트 인덱스
+    // // 2-0-1. [카트이벤트] yogiboCartEvent 컬렉션 Unique Index 보장 (동시성 방어)
+    // try {
+      // await db.collection('yogiboCartEvent').createIndex({ memberId: 1 }, { unique: true });
+      // console.log('✅ yogiboCartEvent Unique Index 확인 완료');
+    // } catch (idxErr) {
+      // console.warn('⚠️ yogiboCartEvent Index 생성 경고:', idxErr.message);
+    // }
 
     // 2-1. [나의쉼순간] 인덱스 + 라우트 등록
     try {
@@ -6890,6 +6896,24 @@ app.delete('/api/warranty/promotions/:id', requireAdminPin, async (req, res) => 
       console.warn('⚠️ eventHide Index 생성 경고:', idxErr.message);
     }
     eventHide.mount(app, { getDb: () => db });
+
+    // [최근 본 상품 쿠폰] 회원당 한 문서 — 1차 기회·공유·2차 적립금을 담는다. unique 가 동시 클릭을 막는다
+    try {
+      await db.collection(recentCoupon.COLLECTION).createIndex({ memberId: 1 }, { unique: true });
+      console.log('✅ recentCoupon Index 확인 완료');
+    } catch (idxErr) {
+      console.warn('⚠️ recentCoupon Index 생성 경고:', idxErr.message);
+    }
+    recentCoupon.mount(app, { getDb: () => db, apiRequest, mallId: CAFE24_MALLID });
+
+    // [윈터페스타 쇼핑지원금 뽑기] 회원당 한 문서 — 1회차 쿠폰·공유·2회차 적립금. unique 가 동시 클릭을 막는다
+    try {
+      await db.collection(winterDraw.COLLECTION).createIndex({ memberId: 1 }, { unique: true });
+      console.log('✅ winterDraw Index 확인 완료');
+    } catch (idxErr) {
+      console.warn('⚠️ winterDraw Index 생성 경고:', idxErr.message);
+    }
+    winterDraw.mount(app, { getDb: () => db, apiRequest, mallId: CAFE24_MALLID });
 
     // [온라인 판매현황 · 팝업스토어] onOrder 서버에서 옮겨 온 API — on DB (2026-10 클라우드타입 서버 통합)
     onOrder.mount(app, { getDb: () => db });

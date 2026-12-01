@@ -1,0 +1,2001 @@
+<!--@layout(/layout/basic/layout.html)-->
+<style>
+.quick_menu{display:none!important;}
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css");
+/* @import 는 스타일시트 맨 첫 줄이어야 먹는다. 앞에 다른 규칙이 오면 무시된다. 몰이 같은 URL 을 이미 받고 있어 캐시 히트 — 추가 비용 0 */
+
+/* ══════════════════════════════════════════════════════════════════
+   「나의 쉼 순간」 이벤트 페이지 — Cafe24 스마트디자인 붙여넣기용
+
+   토스풍: 흰 바탕 · 넉넉한 여백 · 굵고 큰 왼쪽 정렬 제목 · 회색 채움 카드 · 외부 그림자 없음.
+   · 첫 줄은 항상 @layout 지시자. 그다음 <style>(첫 규칙 @import) → 루트 div. html/body 는 쓰지 않는다.
+   · 모든 스타일은 #ai_root.ai_page 하위로만 스코프된다. 전역 태그 셀렉터 금지.
+   · 폭: 최대 1400px / 최소 300px. 읽는 지면·쓰는 지면 모두 800 (왼쪽 선을 맞춘다). 결과 화면의 버튼 묶음만 560. 갤러리 띠도 800.
+   · 버튼 채움 #3FA6D3 위 글자는 흰색 #fff (결정 사항 · 대비 2.76:1). 본문 먹색은 #090909.
+   · 서버는 adminChat (클라우드타입). 주소는 루트 div 의 data-api-base 한 곳만 바꾸면 된다.
+   ══════════════════════════════════════════════════════════════════ */
+#ai_root.ai_page{
+  --ai_font:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,
+            "Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+
+  /* 바탕·면 — 토스 회색 단계 (면은 채움으로, 경계는 선이 아니라 면 차이로) */
+  --ai_bg:#FFFFFF; --ai_white:#FFFFFF;
+  --ai_surface:#F2F4F6; --ai_surface-2:#E5E8EB; --ai_band:#F9FAFB;
+  --ai_line:#E5E8EB; --ai_line-2:#D1D6DB; --ai_chip-hover:#E8EBEE;
+
+  /* 먹색 — 본문은 지정색 #090909, 아래 단계는 토스 회색 */
+  --ai_ink:#090909; --ai_ink-2:#4E5968; --ai_ink-3:#8B95A1; --ai_ink-4:#B0B8C1;
+
+  /* 회사 지정색 #3FA6D3. 채움 위 글자·아이콘은 흰색(--ai_on-aqua).
+     흰 배경 위 텍스트·테두리에는 진한 단계(--ai_aqua-ink, 5.68:1). */
+  --ai_aqua:#3FA6D3; --ai_aqua-line:#7FC4E3; --ai_aqua-ink:#1B6E93;
+  --ai_aqua-deep:#2E8DB8; --ai_aqua-050:#EAF5FB; --ai_aqua-ring:rgba(63,166,211,.34);
+  --ai_on-aqua:#FFFFFF;                 /* 브랜드색 채움 위에 얹는 글자·아이콘 */
+  --ai_danger:#F04452;
+
+  /* 반경 — 카드 16~20, 입력 14, 버튼 16 */
+  --ai_r-8:8px; --ai_r-10:10px; --ai_r-12:12px; --ai_r-14:14px; --ai_r-16:16px;
+  --ai_r-20:20px; --ai_r-24:24px; --ai_r-pill:999px;
+
+  --ai_w-page:1400px; --ai_w-read:800px; --ai_w-form:560px;
+  --ai_pad:20px; --ai_gap:48px;
+
+  --ai_ease:cubic-bezier(.2,.7,.3,1); --ai_t-1:120ms; --ai_t-2:180ms;
+
+  min-width:300px; max-width:var(--ai_w-page); margin:0 auto;
+  background:var(--ai_bg); color:var(--ai_ink);
+  font-family:var(--ai_font); font-size:15px; line-height:1.6; letter-spacing:-.01em;
+  text-align:left; word-break:keep-all; overflow-wrap:anywhere;
+  -webkit-text-size-adjust:100%; text-size-adjust:100%; -webkit-font-smoothing:antialiased;
+}
+@media (min-width:480px) { #ai_root.ai_page{ --ai_pad:24px; --ai_gap:56px; } }
+@media (min-width:768px) { #ai_root.ai_page{ --ai_pad:32px; --ai_gap:72px; } }
+@media (min-width:1024px){ #ai_root.ai_page{ --ai_pad:40px; --ai_gap:88px; } }
+
+/* 리셋 — 전역 태그 셀렉터를 쓰지 않는다 */
+#ai_root.ai_page, #ai_root.ai_page *, #ai_root.ai_page *::before, #ai_root.ai_page *::after{ box-sizing:border-box; }
+#ai_root.ai_page h1, #ai_root.ai_page h2, #ai_root.ai_page p,
+#ai_root.ai_page ul, #ai_root.ai_page li,
+#ai_root.ai_page fieldset, #ai_root.ai_page legend, #ai_root.ai_page label{
+  margin:0; padding:0; border:0; font:inherit; color:inherit; list-style:none;
+}
+#ai_root.ai_page button{
+  margin:0; padding:0; border:0; background:none; color:inherit;
+  font:inherit; cursor:pointer; -webkit-appearance:none; appearance:none;
+}
+#ai_root.ai_page img{ max-width:100%; display:block; }
+#ai_root.ai_page .ai_sr{
+  position:absolute; width:1px; height:1px; overflow:hidden;
+  clip:rect(0 0 0 0); clip-path:inset(50%); white-space:nowrap;
+}
+#ai_root.ai_page :focus-visible{ outline:none; }
+
+/* ── 지면 컬럼 ─────────────────────────────────────────────────── */
+#ai_root.ai_page .ai_col { max-width:var(--ai_w-page); margin:0 auto; padding:0 var(--ai_pad); }
+#ai_root.ai_page .ai_read{ max-width:var(--ai_w-read); margin-inline:auto; }
+/* 쓰는 지면도 읽는 지면(800)과 같은 폭 — 위의 예제 카드와 STEP 제목의 왼쪽 선이 맞아야 한다 (560 이면 왼쪽이 비어 보인다) */
+#ai_root.ai_page .ai_write{ max-width:var(--ai_w-read); margin-inline:auto; }
+#ai_root.ai_page .ai_block{ margin-top:var(--ai_gap); }
+
+/* ── KV — 읽는 지면과 같은 720 컬럼, 왼쪽 정렬 ────────────────── */
+#ai_root.ai_page .ai_kv{
+  max-width:calc(var(--ai_w-read) + var(--ai_pad) * 2); margin:0 auto;
+  padding:44px var(--ai_pad) 4px; text-align:left;
+}
+@media (min-width:768px) { #ai_root.ai_page .ai_kv{ padding:80px var(--ai_pad) 12px; } }
+@media (min-width:1024px){ #ai_root.ai_page .ai_kv{ padding:96px var(--ai_pad) 16px; } }
+#ai_root.ai_page .ai_kv__badge{
+  display:inline-flex; align-items:center; gap:7px; height:30px; padding:0 12px;
+  border-radius:var(--ai_r-pill); background:var(--ai_aqua-050);
+  color:var(--ai_aqua-ink); font-size:13px; font-weight:700; line-height:1; letter-spacing:0;
+}
+#ai_root.ai_page .ai_kv__badge i{ width:6px; height:6px; border-radius:50%; background:var(--ai_aqua); flex:none; }
+#ai_root.ai_page .ai_kv__title{
+  margin-top:18px; font-size:30px; font-weight:700;
+  line-height:1.2; letter-spacing:-.03em; color:var(--ai_ink); text-wrap:balance;
+}
+@media (min-width:480px) { #ai_root.ai_page .ai_kv__title{ font-size:36px; } }
+@media (min-width:768px) { #ai_root.ai_page .ai_kv__title{ font-size:44px; } }
+@media (min-width:1024px){ #ai_root.ai_page .ai_kv__title{ font-size:52px; } }
+#ai_root.ai_page.ai_pf .ai_kv__title{ letter-spacing:-.035em; }
+#ai_root.ai_page .ai_kv__lead{
+  margin-top:12px; max-width:26em; font-size:16px; font-weight:500;
+  line-height:1.6; color:var(--ai_ink-2);
+}
+@media (min-width:768px){ #ai_root.ai_page .ai_kv__lead{ margin-top:16px; font-size:18px; } }
+/* 프루프 썸네일 — 쓰이면 첫 화면에 결과물을 보여준다 */
+#ai_root.ai_page .ai_kv__proof{ display:flex; gap:8px; margin-top:22px; }
+#ai_root.ai_page .ai_kv__proof .t{
+  flex:0 0 80px; width:80px; aspect-ratio:4/5; overflow:hidden;
+  border-radius:var(--ai_r-12); background:var(--ai_surface) center/cover no-repeat;
+}
+@media (min-width:768px) { #ai_root.ai_page .ai_kv__proof .t{ flex-basis:104px; width:104px; } }
+#ai_root.ai_page .ai_kv__proofline{ margin-top:10px; font-size:13px; font-weight:600; color:var(--ai_ink-2); }
+/* 첫 화면 보조 한 줄 — 이번에 없앤 허들(짧다 · 로그인 없다 · 다시 해도 된다)을 첫 화면에서 말한다 */
+#ai_root.ai_page .ai_kv__note{ margin-top:10px; font-size:14px; font-weight:600; line-height:1.6; color:var(--ai_aqua-ink); }
+@media (min-width:768px){ #ai_root.ai_page .ai_kv__note{ font-size:15px; } }
+#ai_root.ai_page .ai_kv__proofline b{ color:var(--ai_aqua-ink); font-weight:700; }
+#ai_root.ai_page .ai_anchor{
+  display:inline-flex; align-items:center; gap:6px; height:44px; margin-top:20px; padding:0 18px;
+  border-radius:var(--ai_r-14); background:var(--ai_surface);
+  color:var(--ai_ink-2); font-size:14px; font-weight:700;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+#ai_root.ai_page .ai_anchor::after{ content:"↓"; font-weight:400; }
+@media (hover:hover){ #ai_root.ai_page .ai_anchor:hover{ background:var(--ai_surface-2); } }
+#ai_root.ai_page .ai_anchor:active{ transform:scale(.98); }
+#ai_root.ai_page .ai_anchor:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+
+/* ── 공통 활자 ─────────────────────────────────────────────────── */
+#ai_root.ai_page .ai_h2{ font-size:20px; font-weight:700; line-height:1.4; letter-spacing:-.03em; text-wrap:balance; }
+@media (min-width:768px){ #ai_root.ai_page .ai_h2{ font-size:24px; } }
+#ai_root.ai_page .ai_idx{
+  display:block; margin-bottom:8px; font-size:13px; font-weight:700; line-height:1;
+  letter-spacing:-.01em; color:var(--ai_aqua-ink);
+}
+#ai_root.ai_page .ai_idx em{ font-style:normal; font-weight:600; color:var(--ai_ink-3); margin-left:6px; }
+#ai_root.ai_page .ai_q{ display:block; font-size:20px; font-weight:700; line-height:1.4; letter-spacing:-.03em; }
+@media (min-width:768px){ #ai_root.ai_page .ai_q{ font-size:24px; } }
+#ai_root.ai_page .ai_hint{ margin-top:8px; font-size:14px; font-weight:500; color:var(--ai_ink-3); line-height:1.6; }
+#ai_root.ai_page .ai_err{ margin-top:8px; font-size:13px; font-weight:600; color:var(--ai_danger); min-height:1em; }
+
+/* ── 참여 방법 — 모바일은 세로 목록, 넓으면 카드 3장 ───────────── */
+#ai_root.ai_page .ai_how{ display:grid; grid-template-columns:1fr; gap:8px; margin-top:16px; }
+#ai_root.ai_page .ai_how li{
+  display:flex; align-items:center; gap:14px; min-height:60px; padding:14px 16px;
+  border-radius:var(--ai_r-16); background:var(--ai_surface);
+}
+#ai_root.ai_page .ai_how .n{
+  display:inline-flex; align-items:center; justify-content:center; flex:none; width:30px; height:30px;
+  border-radius:50%; background:var(--ai_aqua); color:var(--ai_on-aqua);
+  font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;
+}
+#ai_root.ai_page .ai_how .t{ display:block; font-size:15px; font-weight:700; line-height:1.4; letter-spacing:-.02em; }
+#ai_root.ai_page .ai_how .t br{ display:none; }
+@media (min-width:600px){
+  #ai_root.ai_page .ai_how{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  #ai_root.ai_page .ai_how li{ flex-direction:column; align-items:flex-start; gap:12px; padding:20px 18px 18px; }
+  #ai_root.ai_page .ai_how .t{ font-size:16px; }
+  #ai_root.ai_page .ai_how .t br{ display:initial; }
+}
+#ai_root.ai_page .ai_hownote{ margin-top:14px; font-size:14px; color:var(--ai_ink-3); line-height:1.7; }
+
+/* ── 고르기 (예제 2장) ───────────────────────────────────────────── */
+#ai_root.ai_page .ai_styles{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:16px; }
+@media (min-width:480px){ #ai_root.ai_page .ai_styles{ gap:14px; } }
+#ai_root.ai_page .ai_style{ position:relative; display:block; cursor:pointer; }
+#ai_root.ai_page .ai_style input{ position:absolute; opacity:0; width:1px; height:1px; }
+#ai_root.ai_page .ai_style__card{
+  display:block; background:var(--ai_surface); border-radius:var(--ai_r-20); padding:8px 8px 14px;
+  box-shadow:inset 0 0 0 2px transparent;
+  transition:box-shadow var(--ai_t-2) var(--ai_ease), background-color var(--ai_t-2) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+/* 예제 상자는 3:4 — 생성 원본(2:3)보다 조금 넓고 4:5 크롭본보다 조금 길어, 어느 쪽을 넣어도 위아래가 거의 안 잘린다.
+   글자가 위에 있는 한가위 예제는 data-fit="top" 으로 위쪽을 고정해 인사말이 절대 잘리지 않게 한다 */
+#ai_root.ai_page .ai_style__img{
+  display:block; position:relative; width:100%; aspect-ratio:3/4; overflow:hidden; border-radius:var(--ai_r-14);
+  background:var(--ai_surface-2) center/cover no-repeat;
+}
+#ai_root.ai_page .ai_style__img[data-fit="top"]{ background-position:center top; }
+#ai_root.ai_page .ai_style__tag{
+  display:none; position:absolute; top:10px; left:10px; height:24px; padding:0 9px; border-radius:var(--ai_r-pill);
+  background:rgba(9,9,9,.62); color:#fff; font-size:12px; font-weight:700; line-height:24px;
+}
+#ai_root.ai_page .ai_style__check{
+  position:absolute; top:10px; right:10px; width:26px; height:26px; border-radius:50%;
+  background:var(--ai_white); box-shadow:inset 0 0 0 1.5px var(--ai_line-2); transition:all var(--ai_t-1) linear;
+}
+#ai_root.ai_page .ai_style__check::after{
+  content:""; position:absolute; left:9px; top:5px; width:6px; height:11px;
+  border:solid var(--ai_on-aqua); border-width:0 2px 2px 0; transform:rotate(45deg); opacity:0;
+}
+#ai_root.ai_page .ai_style__name{ display:block; margin-top:10px; padding-inline:6px; font-size:15px; font-weight:700; letter-spacing:-.02em; }
+#ai_root.ai_page .ai_style__desc{ display:block; margin-top:2px; padding-inline:6px; font-size:13px; color:var(--ai_ink-3); line-height:1.5; }
+#ai_root.ai_page .ai_style__card:active{ transform:scale(.985); }
+#ai_root.ai_page .ai_style input:checked + .ai_style__card{ background:var(--ai_white); box-shadow:inset 0 0 0 2px var(--ai_aqua); }
+#ai_root.ai_page .ai_style input:checked + .ai_style__card .ai_style__check{ background:var(--ai_aqua); box-shadow:inset 0 0 0 1.5px var(--ai_aqua); }
+#ai_root.ai_page .ai_style input:checked + .ai_style__card .ai_style__check::after{ opacity:1; }
+#ai_root.ai_page .ai_style input:focus-visible + .ai_style__card{ box-shadow:inset 0 0 0 2px var(--ai_aqua), 0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+
+/* ── 갤러리 밴드 ───────────────────────────────────────────────── */
+#ai_root.ai_page .ai_gallery{
+  margin:var(--ai_gap) calc(var(--ai_pad) * -1) 0;
+  background:var(--ai_band); padding:28px 0 24px;
+}
+@media (min-width:768px){
+  #ai_root.ai_page .ai_gallery{ max-width:var(--ai_w-read); margin-inline:auto; border-radius:var(--ai_r-24); padding:36px 0 30px; }
+}
+/* 히어로 바로 아래에 놓인 갤러리 — 첫 화면에서 결과물부터 보여준다.
+   위는 KV 여백에 붙여 좁게, 아래 여백은 다음 블록(.ai_block 의 --ai_gap)이 준다 */
+#ai_root.ai_page .ai_gallery[hidden]{ display:none; }
+#ai_root.ai_page .ai_gallery--top{ margin-top:24px; }
+@media (min-width:768px){ #ai_root.ai_page .ai_gallery--top{ margin-top:32px; } }
+#ai_root.ai_page .ai_gallery__head{
+  padding-inline:var(--ai_pad); display:flex; align-items:flex-start;
+  justify-content:space-between; gap:12px;
+}
+#ai_root.ai_page .ai_live{
+  display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; flex:none; margin-top:2px;
+  border-radius:var(--ai_r-pill); background:var(--ai_white);
+  color:var(--ai_ink-2); font-size:12px; font-weight:700; line-height:1;
+}
+#ai_root.ai_page .ai_live i{
+  width:6px; height:6px; border-radius:50%; background:var(--ai_aqua); flex:none;
+  animation:aiPulse 2.4s var(--ai_ease) infinite;
+}
+@keyframes aiPulse{ 0%,100%{opacity:1;} 50%{opacity:.35;} }
+#ai_root.ai_page .ai_gallery__all{
+  display:inline-block; margin:6px var(--ai_pad) 0; font-size:14px; font-weight:700; color:var(--ai_aqua-ink); text-decoration:none;
+}
+#ai_root.ai_page .ai_gallery__count{
+  padding-inline:var(--ai_pad); margin-top:10px; font-size:14px; font-weight:500; color:var(--ai_ink-2);
+}
+#ai_root.ai_page .ai_gallery__count b{
+  font-size:28px; font-weight:700; letter-spacing:-.03em; color:var(--ai_ink);
+  vertical-align:-2px; font-variant-numeric:tabular-nums;
+}
+#ai_root.ai_page .ai_track{
+  display:flex; gap:12px; overflow-x:auto; scroll-snap-type:x mandatory;
+  padding:18px var(--ai_pad) 6px; scroll-padding-left:var(--ai_pad);
+  -webkit-overflow-scrolling:touch; scrollbar-width:none;
+}
+#ai_root.ai_page .ai_track::-webkit-scrollbar{ display:none; }
+#ai_root.ai_page .ai_track::after{ content:""; flex:0 0 4px; }
+/* 자동 슬라이드 — 3초마다 다음 카드. 좌우 화살표는 넓은 화면에서만(모바일은 스와이프) */
+#ai_root.ai_page .ai_trackwrap{ position:relative; }
+#ai_root.ai_page .ai_nav{
+  display:none; position:absolute; top:50%; z-index:2; width:40px; height:40px; margin-top:-26px;
+  border-radius:50%; background:var(--ai_white); box-shadow:0 0 0 1px var(--ai_line), 0 4px 12px rgba(9,9,9,.08);
+  color:var(--ai_ink-2); font-size:22px; line-height:40px; text-align:center; font-weight:400;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (min-width:768px){ #ai_root.ai_page .ai_nav{ display:block; } }
+#ai_root.ai_page .ai_nav.prev{ left:8px; }
+#ai_root.ai_page .ai_nav.next{ right:8px; }
+@media (hover:hover){ #ai_root.ai_page .ai_nav:hover{ background:var(--ai_surface); } }
+#ai_root.ai_page .ai_nav:active{ transform:scale(.94); }
+#ai_root.ai_page .ai_nav:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+/* 모바일: 한 화면에 2.4장이 보이게 (다음 카드가 잘려 보여야 넘길 수 있다는 걸 안다). 넓은 화면은 224px 고정 */
+#ai_root.ai_page .ai_art{
+  flex:0 0 calc((100% - 24px) / 2.4); width:calc((100% - 24px) / 2.4); scroll-snap-align:start;
+  background:var(--ai_white); border-radius:var(--ai_r-16);
+  padding:8px 8px 12px; box-shadow:0 0 0 1px var(--ai_line);
+}
+@media (min-width:768px) { #ai_root.ai_page .ai_art{ flex-basis:224px; width:224px; } }
+@media (hover:hover){ #ai_root.ai_page .ai_track{ cursor:grab; } #ai_root.ai_page .ai_track.is-dragging{ cursor:grabbing; } }
+#ai_root.ai_page .ai_art .i{
+  position:relative; width:100%; aspect-ratio:4/5; overflow:hidden;
+  border-radius:var(--ai_r-12); background:var(--ai_surface-2) center/cover no-repeat;
+}
+#ai_root.ai_page .ai_art .bd{
+  position:absolute; top:8px; left:8px; font-size:11px; font-weight:700;
+  background:rgba(9,9,9,.62); color:#fff; padding:3px 7px; border-radius:var(--ai_r-8);
+}
+/* 고객 문장 — 한 줄만. 20자를 넘거나 폭을 벗어나면 … (전체 문장은 팝업에서) */
+#ai_root.ai_page .ai_art .c{
+  margin-top:10px; padding-inline:4px; font-size:14px; font-weight:500; line-height:1.5;
+  color:var(--ai_ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#ai_root.ai_page .ai_art .m{
+  margin-top:4px; padding-inline:4px; font-size:12px; font-weight:500; color:var(--ai_ink-3);
+}
+@media (max-width:479px){
+  #ai_root.ai_page .ai_art{ padding:6px 6px 10px; }
+  #ai_root.ai_page .ai_art .c{ font-size:13px; margin-top:8px; }
+  #ai_root.ai_page .ai_art .m{ font-size:11px; }
+  #ai_root.ai_page .ai_art .bd{ font-size:10px; padding:2px 6px; }
+}
+/* 보조 버튼 — 흰 채움, 가는 테두리 */
+#ai_root.ai_page .ai_gallery__anchor,
+#ai_root.ai_page .ai_gallery__cta{
+  display:block; margin:16px var(--ai_pad) 0; text-align:center; height:50px; line-height:50px;
+  /* <button> 은 display:block 만으로는 폭이 안 늘어난다(내용 크기) — 폭을 주고 가운데로. 넓은 화면에선 360 으로 캡 */
+  width:min(calc(100% - var(--ai_pad) * 2), 360px); margin-inline:auto; padding:0 20px;
+  border-radius:var(--ai_r-14); background:var(--ai_white); box-shadow:0 0 0 1px var(--ai_line);
+  color:var(--ai_ink); font-size:15px; font-weight:700; text-decoration:none;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){
+  #ai_root.ai_page .ai_gallery__anchor:hover, #ai_root.ai_page .ai_gallery__cta:hover{ background:var(--ai_surface); }
+}
+#ai_root.ai_page .ai_gallery__anchor:active, #ai_root.ai_page .ai_gallery__cta:active{ transform:scale(.98); }
+
+/* ── 칩 — 목록형 선택 ─────────────────────────────────────────── */
+#ai_root.ai_page .ai_chips{
+  display:grid; grid-template-columns:1fr; gap:8px; align-items:stretch; margin-top:16px;
+}
+@media (min-width:480px){ #ai_root.ai_page .ai_chips{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } }
+#ai_root.ai_page .ai_chip{ position:relative; display:block; }
+#ai_root.ai_page .ai_chip input{ position:absolute; opacity:0; width:1px; height:1px; }
+#ai_root.ai_page .ai_chip__face{
+  display:flex; align-items:center; gap:12px; min-height:58px; height:100%;
+  padding:14px 16px 14px 14px; border-radius:var(--ai_r-14);
+  background:var(--ai_surface); color:var(--ai_ink-2);
+  font-size:15px; font-weight:600; line-height:1.45; letter-spacing:-.015em; cursor:pointer;
+  box-shadow:inset 0 0 0 2px transparent;
+  transition:background-color var(--ai_t-1) linear, color var(--ai_t-1) linear,
+             box-shadow var(--ai_t-2) var(--ai_ease), transform var(--ai_t-1) var(--ai_ease);
+}
+@media (min-width:400px){ #ai_root.ai_page .ai_chip__face{ min-height:62px; } }
+/* 라디오 점 — 폭을 상시 확보해 선택 시 리플로우가 없다 */
+#ai_root.ai_page .ai_chip__dot{
+  position:relative; flex:0 0 20px; width:20px; height:20px; border-radius:50%;
+  background:var(--ai_white); box-shadow:inset 0 0 0 1.5px var(--ai_line-2);
+  transition:box-shadow var(--ai_t-1) linear;
+}
+#ai_root.ai_page .ai_chip__dot::after{
+  content:""; position:absolute; left:5px; top:5px; width:10px; height:10px; border-radius:50%;
+  background:var(--ai_aqua); transform:scale(0);
+  transition:transform var(--ai_t-2) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_chip__face:hover{ background:var(--ai_chip-hover); } }
+#ai_root.ai_page .ai_chip__face:active{ transform:scale(.985); }
+/* 선택 — font-weight 를 바꾸지 않는다 (2줄→3줄 리플로우 방지) */
+#ai_root.ai_page .ai_chip input:checked + .ai_chip__face{
+  background:var(--ai_aqua-050); color:var(--ai_ink); box-shadow:inset 0 0 0 2px var(--ai_aqua);
+}
+#ai_root.ai_page .ai_chip input:checked + .ai_chip__face .ai_chip__dot{ box-shadow:inset 0 0 0 1.5px var(--ai_aqua); }
+#ai_root.ai_page .ai_chip input:checked + .ai_chip__face .ai_chip__dot::after{ transform:scale(1); }
+#ai_root.ai_page .ai_chip input:focus-visible + .ai_chip__face{
+  box-shadow:inset 0 0 0 2px transparent, 0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink);
+}
+#ai_root.ai_page .ai_chip input:checked:focus-visible + .ai_chip__face{
+  box-shadow:inset 0 0 0 2px var(--ai_aqua), 0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink);
+}
+
+/* ── 문장 입력 — 회색 채움, 포커스에 브랜드 링 ─────────────────── */
+#ai_root.ai_page .ai_field{
+  margin-top:16px; border-radius:var(--ai_r-14); background:var(--ai_surface);
+  padding:16px 18px; box-shadow:inset 0 0 0 2px transparent;
+  transition:box-shadow var(--ai_t-2) var(--ai_ease), background-color var(--ai_t-2) linear;
+}
+#ai_root.ai_page .ai_field:focus-within{ background:var(--ai_white); box-shadow:inset 0 0 0 2px var(--ai_aqua); }
+#ai_root.ai_page .ai_field textarea{
+  display:block; width:100%; border:0; background:transparent; resize:none;
+  font-family:var(--ai_font); font-size:16px; font-weight:500; line-height:1.65;
+  letter-spacing:-.015em; color:var(--ai_ink); outline:none; min-height:54px;
+}
+#ai_root.ai_page .ai_field textarea::placeholder{ color:var(--ai_ink-3); font-weight:400; }
+#ai_root.ai_page .ai_cc{
+  display:block; margin-top:8px; min-width:46px; text-align:right;
+  font-size:13px; font-weight:600; color:var(--ai_ink-3); font-variant-numeric:tabular-nums;
+}
+#ai_root.ai_page .ai_cc.is-max{ color:var(--ai_aqua-ink); }
+
+/* ── 사진 더하기 ───────────────────────────────────────────────── */
+#ai_root.ai_page .ai_photo{
+  display:flex; align-items:center; gap:12px; width:100%; margin-top:16px; padding:18px;
+  border-radius:var(--ai_r-14); background:var(--ai_surface);
+  color:var(--ai_ink); font-size:15px; font-weight:700; text-align:left;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_photo:hover{ background:var(--ai_chip-hover); } }
+#ai_root.ai_page .ai_photo:active{ transform:scale(.985); }
+#ai_root.ai_page .ai_photo:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_photo svg{ width:22px; height:22px; flex:none; stroke:var(--ai_aqua-ink); fill:none; stroke-width:1.8; }
+#ai_root.ai_page .ai_thumb{ display:flex; align-items:center; gap:12px; margin-top:12px; padding:10px; border-radius:var(--ai_r-14); background:var(--ai_surface); }
+#ai_root.ai_page .ai_thumb img{
+  width:56px; height:56px; object-fit:cover; border-radius:var(--ai_r-12); background:var(--ai_surface-2);
+}
+#ai_root.ai_page .ai_thumb .nm{
+  flex:1; min-width:0; font-size:14px; font-weight:600; color:var(--ai_ink-2);
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+#ai_root.ai_page .ai_thumb button{
+  flex:none; height:34px; padding:0 12px; border-radius:var(--ai_r-10);
+  background:var(--ai_white); box-shadow:0 0 0 1px var(--ai_line); font-size:13px; font-weight:700; color:var(--ai_ink-2);
+}
+
+/* ── 동의 — 선으로만 나눈 목록 ───────────────────────────────── */
+#ai_root.ai_page .ai_agree{ margin-top:var(--ai_gap); padding:4px 0 0; }
+#ai_root.ai_page .ai_agree__lead{ padding-bottom:6px; font-size:14px; font-weight:600; color:var(--ai_ink-2); }
+#ai_root.ai_page .ai_agree label{ display:flex; gap:12px; align-items:flex-start; padding:14px 0; cursor:pointer; }
+#ai_root.ai_page .ai_agree label + label{ border-top:1px solid var(--ai_line); }
+#ai_root.ai_page .ai_agree input{
+  position:relative; flex:none; width:22px; height:22px; margin:0;
+  -webkit-appearance:none; appearance:none; border-radius:50%;
+  background:var(--ai_surface-2); cursor:pointer;
+  transition:background-color var(--ai_t-1) linear, box-shadow var(--ai_t-1) linear;
+}
+#ai_root.ai_page .ai_agree input::after{
+  content:""; position:absolute; left:8px; top:4.5px; width:5px; height:10px;
+  border:solid var(--ai_white); border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+#ai_root.ai_page .ai_agree input:checked{ background:var(--ai_aqua); }
+#ai_root.ai_page .ai_agree input:checked::after{ border-color:var(--ai_on-aqua); }
+#ai_root.ai_page .ai_agree input:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_agree span{ font-size:14px; line-height:1.55; color:var(--ai_ink-2); padding-top:1px; }
+#ai_root.ai_page .ai_agree em{ font-style:normal; font-weight:700; color:var(--ai_aqua-ink); }
+
+/* ── CTA — 절대 꺼지지 않는다 ──────────────────────────────────── */
+#ai_root.ai_page .ai_cta{
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; height:56px; margin-top:28px; border-radius:var(--ai_r-16);
+  background:var(--ai_aqua); color:var(--ai_on-aqua);
+  font-size:17px; font-weight:700; line-height:1; letter-spacing:-.015em;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_cta:hover{ background:var(--ai_aqua-deep); } }
+#ai_root.ai_page .ai_cta:active{ transform:scale(.98); background:var(--ai_aqua-deep); }
+#ai_root.ai_page .ai_cta:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_cta[aria-busy="true"]{ background:var(--ai_aqua-deep); pointer-events:none; }
+#ai_root.ai_page .ai_cta .sp{
+  width:18px; height:18px; flex:none; border-radius:50%;
+  border:2px solid rgba(255,255,255,.35); border-top-color:var(--ai_on-aqua);
+  animation:aiSpin .9s linear infinite;
+}
+@keyframes aiSpin{ to{ transform:rotate(360deg); } }
+#ai_root.ai_page .ai_ctafoot{ margin-top:12px; text-align:center; font-size:13px; color:var(--ai_ink-3); }
+
+/* ── 유의사항 — 회색 띠 ────────────────────────────────────────── */
+#ai_root.ai_page .ai_notice{
+  margin:var(--ai_gap) 0 64px; padding:22px 20px 20px;
+  border-radius:var(--ai_r-20); background:var(--ai_band);
+}
+#ai_root.ai_page .ai_notice .t{ font-size:15px; font-weight:700; margin-bottom:10px; }
+#ai_root.ai_page .ai_notice li{
+  position:relative; padding-left:12px; font-size:13px; line-height:1.75; color:var(--ai_ink-3);
+}
+#ai_root.ai_page .ai_notice li::before{
+  content:""; position:absolute; left:0; top:11px; width:3px; height:3px;
+  border-radius:50%; background:var(--ai_ink-4);
+}
+#ai_root.ai_page .ai_notice b{ color:var(--ai_ink-2); font-weight:700; }
+
+/* ── 대기 화면 ─────────────────────────────────────────────────── */
+#ai_root.ai_page .ai_wait{ text-align:center; padding:64px var(--ai_pad) 8px; }
+#ai_root.ai_page .ai_wait .ring{
+  width:40px; height:40px; margin:0 auto 20px; border-radius:50%;
+  border:3px solid var(--ai_surface-2); border-top-color:var(--ai_aqua);
+  animation:aiSpin .9s linear infinite;
+}
+/* 생성 중 이탈 경고 — 창을 닫으면 결과 화면으로 돌아올 수 없으므로, 실수로 닫지 않게 붙잡는다 */
+#ai_root.ai_page .ai_warn{
+  display:flex; align-items:flex-start; gap:10px; width:min(100%,420px); margin:22px auto 0;
+  padding:14px 16px; border-radius:var(--ai_r-14); background:#FDECEA;
+  color:#B42318; font-size:13px; font-weight:600; line-height:1.6; text-align:left;
+}
+#ai_root.ai_page .ai_warn i{ flex:none; font-style:normal; font-size:15px; line-height:1.5; }
+#ai_root.ai_page .ai_warn b{ display:block; font-size:14px; font-weight:700; margin-bottom:2px; }
+#ai_root.ai_page .ai_warn em{ display:block; margin-top:5px; font-style:normal; font-weight:500; color:#96524B; }
+#ai_root.ai_page .ai_ctafoot--warn{ margin-top:6px; color:#B42318; font-weight:600; }
+
+/* ── 결과 화면 ─────────────────────────────────────────────────── */
+#ai_root.ai_page .ai_result{ text-align:center; padding:40px var(--ai_pad) 0; }
+#ai_root.ai_page .ai_result__art{
+  width:min(100%,380px); margin:20px auto 0; background:var(--ai_white);
+  border-radius:var(--ai_r-20); padding:8px 8px 14px; box-shadow:0 0 0 1px var(--ai_line);
+}
+#ai_root.ai_page .ai_result__art img{
+  width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:var(--ai_r-14); background:var(--ai_surface-2);
+}
+#ai_root.ai_page .ai_result__art .i{ aspect-ratio:4/5; border-radius:var(--ai_r-14); background:var(--ai_surface-2); overflow:hidden; }
+#ai_root.ai_page .ai_result__cap{ margin-top:12px; padding-inline:6px; font-size:15px; font-weight:500; color:var(--ai_ink-2); line-height:1.5; }
+#ai_root.ai_page .ai_result__meta{ margin-top:4px; font-size:12px; color:var(--ai_ink-3); }
+#ai_root.ai_page .ai_result__acts{ max-width:var(--ai_w-form); margin:24px auto 0; display:flex; flex-direction:column; gap:10px; }
+#ai_root.ai_page .ai_result__acts .ai_cta{ margin-top:0; }
+#ai_root.ai_page .ai_btn2{
+  display:flex; align-items:center; justify-content:center; height:52px; border-radius:var(--ai_r-16);
+  background:var(--ai_surface); color:var(--ai_ink); font-size:15px; font-weight:700; text-decoration:none;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_btn2:hover{ background:var(--ai_chip-hover); } }
+#ai_root.ai_page .ai_btn2:active{ transform:scale(.98); }
+#ai_root.ai_page .ai_cta.is-done{ background:var(--ai_surface-2); color:var(--ai_ink-3); pointer-events:none; }
+#ai_root.ai_page .ai_result__note{ font-size:13px; color:var(--ai_ink-3); text-align:center; min-height:1em; margin:0; }
+#ai_root.ai_page .ai_result__note.is-ok{ color:var(--ai_aqua-ink); font-weight:600; }
+#ai_root.ai_page .ai_result__note a{ color:var(--ai_aqua-ink); font-weight:700; }
+#ai_root.ai_page .ai_result__tags{ margin:2px 0 0; text-align:center; font-size:13px; font-weight:600; color:var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_type{
+  max-width:var(--ai_w-form); margin:28px auto 0; padding:22px 20px; text-align:center;
+  border-radius:var(--ai_r-20); background:var(--ai_surface);
+}
+#ai_root.ai_page .ai_type__name{ font-size:22px; font-weight:700; letter-spacing:-.03em; }
+#ai_root.ai_page .ai_type__desc{ margin-top:8px; font-size:14px; line-height:1.65; color:var(--ai_ink-2); }
+#ai_root.ai_page .ai_reward{
+  max-width:var(--ai_w-form); margin:16px auto 0; padding:24px 20px 20px; text-align:center;
+  border-radius:var(--ai_r-20); background:var(--ai_aqua-050);
+}
+#ai_root.ai_page .ai_reward__t{ font-size:14px; font-weight:700; color:var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_reward__amt{ margin-top:4px; font-size:34px; font-weight:700; letter-spacing:-.03em; color:var(--ai_ink); font-variant-numeric:tabular-nums; }
+#ai_root.ai_page .ai_reward__s{ margin-top:2px; font-size:13px; color:var(--ai_ink-3); }
+#ai_root.ai_page .ai_reward .ai_cta{ margin-top:16px; }
+#ai_root.ai_page .ai_reward .ai_result__note{ margin-top:8px; }
+#ai_root.ai_page .ai_again{ display:block; margin:16px auto 0; text-align:center; font-size:13px; font-weight:600; color:var(--ai_ink-3); text-decoration:underline; text-underline-offset:3px; }
+
+/* 숨김·삭제 같은 운영 조치는 이 페이지에서 하지 않는다 — 관리 페이지(/rest-admin.html)에서 한다 (결정 사항) */
+
+/* ── 카카오 공유 버튼 — 카카오 가이드 색(#FEE500 / 글자 #191919) ──────── */
+#ai_root.ai_page .ai_kakao{
+  display:flex; align-items:center; justify-content:center; gap:8px; height:52px;
+  border-radius:var(--ai_r-16); background:#FEE500; color:#191919;
+  font-size:15px; font-weight:700; text-decoration:none; width:100%;
+  transition:filter var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_kakao:hover{ filter:brightness(.96); } }
+#ai_root.ai_page .ai_kakao:active{ transform:scale(.98); }
+#ai_root.ai_page .ai_kakao:focus-visible{ box-shadow:0 0 0 3px var(--ai_bg), 0 0 0 5px var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_kakao svg{ width:20px; height:20px; flex:none; }
+
+/* ── 내 그림 보관함 — 지난 작업물을 다시 보고 공유한다 ────────────────── */
+#ai_root.ai_page .ai_mine{ position:fixed; inset:0; z-index:99998; display:flex; align-items:flex-end; justify-content:center; background:rgba(9,9,9,.72); }
+#ai_root.ai_page .ai_mine[hidden]{ display:none; }
+@media (min-width:600px){ #ai_root.ai_page .ai_mine{ align-items:center; } }
+#ai_root.ai_page .ai_mine__box{
+  width:100%; max-width:560px; max-height:86vh; display:flex; flex-direction:column;
+  background:var(--ai_white); border-radius:var(--ai_r-24) var(--ai_r-24) 0 0; overflow:hidden;
+}
+@media (min-width:600px){ #ai_root.ai_page .ai_mine__box{ border-radius:var(--ai_r-24); max-height:80vh; } }
+#ai_root.ai_page .ai_mine__head{
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:20px var(--ai_pad) 14px; border-bottom:1px solid var(--ai_line);
+}
+#ai_root.ai_page .ai_mine__title{ font-size:18px; font-weight:700; letter-spacing:-.02em; }
+#ai_root.ai_page .ai_mine__x{ flex:none; width:36px; height:36px; border-radius:50%; background:var(--ai_surface); color:var(--ai_ink-2); font-size:20px; line-height:36px; text-align:center; }
+#ai_root.ai_page .ai_mine__body{ overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px var(--ai_pad) 22px; }
+#ai_root.ai_page .ai_mine__empty{ padding:36px 0; text-align:center; font-size:14px; color:var(--ai_ink-3); }
+#ai_root.ai_page .ai_mine__row{ display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--ai_line); }
+#ai_root.ai_page .ai_mine__row:last-child{ border-bottom:0; }
+#ai_root.ai_page .ai_mine__thumb{
+  flex:0 0 84px; width:84px; aspect-ratio:4/5; border-radius:var(--ai_r-12); overflow:hidden;
+  background:var(--ai_surface-2) center/cover no-repeat; cursor:zoom-in;
+}
+#ai_root.ai_page .ai_mine__info{ flex:1; min-width:0; display:flex; flex-direction:column; }
+#ai_root.ai_page .ai_mine__cap{ font-size:14px; font-weight:600; line-height:1.45; color:var(--ai_ink); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+#ai_root.ai_page .ai_mine__meta{ margin-top:4px; font-size:12px; color:var(--ai_ink-3); }
+#ai_root.ai_page .ai_mine__meta .pending{ color:var(--ai_aqua-ink); font-weight:700; }
+#ai_root.ai_page .ai_mine__acts{ display:flex; gap:6px; margin-top:auto; padding-top:8px; }
+#ai_root.ai_page .ai_mine__acts a, #ai_root.ai_page .ai_mine__acts button{
+  flex:1; height:36px; line-height:36px; text-align:center; border-radius:var(--ai_r-10);
+  background:var(--ai_surface); color:var(--ai_ink); font-size:12px; font-weight:700; text-decoration:none;
+}
+#ai_root.ai_page .ai_mine__acts .k{ background:#FEE500; color:#191919; }
+#ai_root.ai_page .ai_mine__link{
+  display:block; margin-top:10px; text-align:center; font-size:13px; font-weight:700;
+  color:var(--ai_aqua-ink); text-decoration:underline; text-underline-offset:3px;
+}
+#ai_root.ai_page .ai_mine__link[hidden]{ display:none; }
+
+/* ── 팝업(라이트박스) — 카드를 누르면 그림을 크게 ───────────────────── */
+#ai_root.ai_page .ai_art[data-lb-img], #ai_root.ai_page a.ai_art{ cursor:zoom-in; }
+#ai_root.ai_page .ai_lb{ position:fixed; inset:0; z-index:99999; display:flex; align-items:center; justify-content:center; padding:56px 16px 20px; background:rgba(9,9,9,.84); }
+#ai_root.ai_page .ai_lb[hidden]{ display:none; }
+#ai_root.ai_page .ai_lb__box{ position:relative; width:100%; max-width:min(92vw, calc((100vh - 200px) * .8), 520px); background:#FFFFFF; border-radius:20px; padding:10px 10px 14px; }
+#ai_root.ai_page .ai_lb__img{ display:block; width:100%; aspect-ratio:4/5; object-fit:cover; border-radius:14px; background:#E5E8EB; }
+#ai_root.ai_page .ai_lb__cap{ margin:12px 6px 0; font-size:15px; font-weight:600; line-height:1.5; color:#090909; text-align:center; word-break:keep-all; }
+#ai_root.ai_page .ai_lb__meta{ margin:4px 6px 0; font-size:13px; color:#8B95A1; text-align:center; }
+#ai_root.ai_page .ai_lb__acts{ display:flex; gap:8px; margin-top:12px; }
+#ai_root.ai_page .ai_lb__acts a{ flex:1; height:44px; line-height:44px; text-align:center; border-radius:14px; background:#F2F4F6; color:#090909; font-size:14px; font-weight:700; text-decoration:none; }
+#ai_root.ai_page .ai_lb__x{ position:absolute; top:-46px; right:0; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,.18); color:#fff; font-size:22px; line-height:40px; text-align:center; }
+#ai_root.ai_page .ai_lb__x:focus-visible{ box-shadow:0 0 0 3px #fff; }
+
+
+/* ── 남은 횟수 · 적립 상태 (CTA 아래 한 줄) ───────────────────────── */
+#ai_root.ai_page .ai_quota{ display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 10px; margin-top:10px; min-height:24px; font-size:13px; color:var(--ai_ink-3); text-align:center; }
+#ai_root.ai_page .ai_quota b{ color:var(--ai_ink); font-weight:700; font-variant-numeric:tabular-nums; }
+#ai_root.ai_page .ai_quota .pill{ display:inline-flex; align-items:center; height:24px; padding:0 9px; border-radius:var(--ai_r-pill); background:var(--ai_surface); color:var(--ai_ink-2); font-size:12px; font-weight:700; line-height:1; }
+#ai_root.ai_page .ai_quota .pill.ok{ background:var(--ai_aqua-050); color:var(--ai_aqua-ink); }
+#ai_root.ai_page .ai_quota .pill.warn{ background:#FDECEA; color:#B42318; }
+#ai_root.ai_page .ai_quota a{ color:var(--ai_aqua-ink); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+
+/* ── 비회원 표시 — 갤러리 카드의 아이디 자리에 사람 아이콘 + "비회원" ──────────── */
+#ai_root.ai_page .ai_guest{ display:inline-flex; align-items:center; gap:3px; vertical-align:-1px; }
+#ai_root.ai_page .ai_guest svg{ width:12px; height:12px; flex:none; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; }
+
+/* ── 적립금 다시 받기 바 — 참여는 했는데 적립금을 안 받은 회원에게 화면 하단에 크게 (결정 사항) ── */
+#ai_root.ai_page .ai_rbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:9000;
+  padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+  transition:transform var(--ai_t-2) var(--ai_ease), opacity var(--ai_t-2) linear;
+}
+#ai_root.ai_page .ai_rbar.is-out{ transform:translateY(110%); opacity:0; }
+#ai_root.ai_page .ai_rbar__box{
+  max-width:var(--ai_w-form); margin:0 auto; display:flex; align-items:center; gap:10px;
+  padding:14px 12px 14px 18px; border-radius:var(--ai_r-20); background:#191F28; color:#FFFFFF;
+  box-shadow:0 8px 24px rgba(9,9,9,.20);
+}
+#ai_root.ai_page .ai_rbar__txt{ flex:1; min-width:0; }
+#ai_root.ai_page .ai_rbar__t{ display:block; font-size:13px; font-weight:600; line-height:1.35; color:rgba(255,255,255,.74); }
+#ai_root.ai_page .ai_rbar__amt{ display:block; margin-top:2px; font-size:22px; font-weight:700; line-height:1.2; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+#ai_root.ai_page .ai_rbar__note{ display:block; margin-top:3px; font-size:12px; line-height:1.4; color:#FFB4B4; }
+#ai_root.ai_page .ai_rbar__note:empty{ display:none; }
+#ai_root.ai_page .ai_rbar__btn{
+  flex:none; height:50px; padding:0 20px; border-radius:var(--ai_r-14);
+  background:var(--ai_aqua); color:var(--ai_on-aqua); font-size:16px; font-weight:700;
+  transition:background-color var(--ai_t-1) linear, transform var(--ai_t-1) var(--ai_ease);
+}
+@media (hover:hover){ #ai_root.ai_page .ai_rbar__btn:hover{ background:var(--ai_aqua-deep); } }
+#ai_root.ai_page .ai_rbar__btn:active{ transform:scale(.97); }
+#ai_root.ai_page .ai_rbar__btn:disabled{ background:#4E5968; color:#FFFFFF; }
+#ai_root.ai_page .ai_rbar__btn:focus-visible{ box-shadow:0 0 0 3px #191F28, 0 0 0 5px var(--ai_aqua-line); }
+#ai_root.ai_page .ai_rbar__btn .sp{
+  display:inline-block; width:14px; height:14px; margin-right:6px; vertical-align:-2px; border-radius:50%;
+  border:2px solid rgba(255,255,255,.35); border-top-color:#FFFFFF; animation:aiSpin .9s linear infinite;
+}
+#ai_root.ai_page .ai_rbar__x{ flex:none; width:32px; height:32px; border-radius:50%; color:rgba(255,255,255,.55); font-size:20px; line-height:32px; text-align:center; }
+#ai_root.ai_page .ai_rbar__x:focus-visible{ box-shadow:0 0 0 2px var(--ai_aqua-line); }
+/* 바가 떠 있는 동안 페이지 맨 아래(유의사항)가 가려지지 않게 */
+#ai_root.ai_page.has-rbar .ai_notice{ margin-bottom:140px; }
+
+/* ── 대기 화면 카운트다운 — 남은 시간이 줄어드는 게 보여야 기다린다 ──── */
+#ai_root.ai_page .ai_wait__eta{ margin-top:14px; font-size:32px; font-weight:700; letter-spacing:-.03em; line-height:1.2; font-variant-numeric:tabular-nums; color:var(--ai_ink); }
+#ai_root.ai_page .ai_wait__eta.is-calc{ font-size:17px; color:var(--ai_ink-2); }
+#ai_root.ai_page .ai_wait__sub{ margin-top:6px; font-size:14px; font-weight:500; color:var(--ai_ink-3); min-height:1.6em; }
+#ai_root.ai_page .ai_bar{ position:relative; width:min(100%, 320px); height:6px; margin:18px auto 0; border-radius:var(--ai_r-pill); background:var(--ai_surface-2); overflow:hidden; }
+#ai_root.ai_page .ai_bar i{ position:absolute; left:0; top:0; bottom:0; width:0; border-radius:var(--ai_r-pill); background:var(--ai_aqua); transition:width 1s linear; }
+#ai_root.ai_page .ai_reward.is-done{ background:var(--ai_surface); }
+#ai_root.ai_page .ai_reward.is-done .ai_reward__t{ color:var(--ai_ink-2); }
+#ai_root.ai_page .ai_again.is-off{ text-decoration:none; color:var(--ai_ink-2); cursor:default; }
+
+@media (prefers-reduced-motion:reduce){
+  #ai_root.ai_page *{
+    animation-duration:.01ms !important; animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;
+  }
+}
+</style>
+<!-- data-member-id 에 스마트디자인 회원 아이디 변수를 넣으면 그것을 우선 쓴다.
+     비우면 Cafe24 프론트 SDK(CAFE24API.getMemberID)로 넘어간다. 둘 다 없으면 비회원. -->
+<!-- 스타일은 루트 div 바깥에 둔다. 대기·결과 화면이 #ai_root 의 innerHTML 을 통째로 갈아끼우므로
+     안에 두면 그 순간 스타일이 같이 사라진다. 셀렉터가 전부 #ai_root.ai_page 기준이라 밖에 있어도 그대로 먹는다. -->
+<div id="ai_root" class="ai_page"
+     data-api-base="https://port-0-admichat-lzgmwhc4d9883c97.sel4.cloudtype.app"
+     data-mall-id="yogibo"
+     data-member-id=""
+     data-app-key="R4as6neTNyXXjVfpfUj9lE"
+     data-gallery-url="/md/ai_gallery.html"
+     data-event-url="https://yogibo.kr/md/ai_event.html"
+     data-kakao-key="36f6c0f03cdd941bf5afd25f98f8092f"
+     data-members-only="0"
+     data-example-base="https://port-0-admichat-lzgmwhc4d9883c97.sel4.cloudtype.app/rest-moment">
+
+<header class="ai_kv">
+  <span class="ai_kv__badge"><i></i>9.11 &ndash; 9.27 · 누구나 참여</span>
+  <h1 class="ai_kv__title">나의 쉼 순간</h1>
+  <p class="ai_kv__lead">요즘 제일 쉬고 싶었던 그 순간,<br>그림으로 그려드릴게요</p>
+  <!-- "30초면 끝나요" 는 쓰는 시간만 맞다 — 그림은 운영 평균 약 2분이라 "쓰는 데 30초" 로 -->
+  <p class="ai_kv__note">쓰는 데 30초 · 로그인 없이 · 몇 번이고 다시 그려도 돼요</p>
+  <!-- 첫 화면 버튼 — 누르면 첫 선택(그림 분위기 고르기)으로 내려간다. 화살표 ↓ 는 .ai_anchor 스타일이 붙인다 -->
+  <button type="button" class="ai_anchor" data-to="ai_style-block">내 쉼 그려보기</button>
+</header>
+
+<div class="ai_col">
+
+  <!-- 먼저 참여한 분들 — 히어로 바로 아래 (결정 사항). 폼이 아래에 있으니 "나도 그려보기" 이동 버튼은 뺐다 -->
+  <section class="ai_gallery ai_gallery--top">
+    <div class="ai_gallery__head">
+      <div>
+        <span class="ai_idx" style="margin-bottom:6px">다른 사람들의 쉼</span>
+        <h2 class="ai_h2">다들 언제<br>제일 쉬고 싶었을까요?</h2>
+      </div>
+    </div>
+    <p class="ai_gallery__count" id="ai_count"></p>
+    <div class="ai_trackwrap">
+      <button type="button" class="ai_nav prev" aria-label="이전 그림">&lsaquo;</button>
+      <div class="ai_track" id="ai_track"></div>
+      <button type="button" class="ai_nav next" aria-label="다음 그림">&rsaquo;</button>
+    </div>
+  </section>
+
+  <section class="ai_block ai_read">
+    <span class="ai_idx">참여 방법</span>
+    <h2 class="ai_h2">고르고, 쓰고, 받으면 끝나요</h2>
+    <ul class="ai_how">
+      <li><span class="n">01</span><span class="t">나랑 닮은 쉼<br>고르기</span></li>
+      <li><span class="n">02</span><span class="t">그 순간<br>한 줄 쓰기</span></li>
+      <li><span class="n">03</span><span class="t">내 그림<br>받기</span></li>
+    </ul>
+    <p class="ai_hownote">사진은 없어도 괜찮아요. 올리면 그림 속에 내 모습이 들어가요.</p>
+  </section>
+
+  <!-- 예제 2장 (GPT 생성 · FTP). 고객이 고른 스타일로 자기 그림이 만들어진다. 경로는 data-example-base 로 바꾼다. -->
+  <fieldset class="ai_block ai_read" style="margin-top:8px" id="ai_style-block">
+    <legend class="ai_sr">그림 스타일 고르기</legend>
+    <span class="ai_idx">고르기</span>
+    <span class="ai_q">어떤 분위기로 그려드릴까요?</span>
+    <p class="ai_hint">다른 분위기로도 언제든 다시 그릴 수 있어요.</p>
+    <div class="ai_styles">
+      <label class="ai_style">
+        <input type="radio" name="ai_theme" value="interior" checked>
+        <span class="ai_style__card">
+          <span class="ai_style__img" data-example="interior" data-src="https://yogibo.openhost.cafe24.com/web/img/md/09/restA.jpg"><span class="ai_style__tag">🖌 예제 1</span><span class="ai_style__check"></span></span>
+          <span class="ai_style__name">집에서 쉬는 나</span>
+          <span class="ai_style__desc">저녁 불빛 아래, 제일 편한 자세로</span>
+        </span>
+      </label>
+      <label class="ai_style">
+        <input type="radio" name="ai_theme" value="hanbok">
+        <span class="ai_style__card">
+          <span class="ai_style__img" data-example="hanbok" data-fit="top" data-src="https://yogibo.openhost.cafe24.com/web/img/md/09/restB.png"><span class="ai_style__tag">🖌 예제 2</span><span class="ai_style__check"></span></span>
+          <span class="ai_style__name">한가위 버전</span>
+          <span class="ai_style__desc">한복 입고 보름달 아래, 인사 한마디와 함께</span>
+        </span>
+      </label>
+    </div>
+  </fieldset>
+
+  <div class="ai_write">
+    <form id="ai_form" novalidate>
+
+      <fieldset class="ai_block">
+        <legend class="ai_sr">나는 어떻게 쉬는 사람일까?</legend>
+        <span class="ai_idx">STEP 01</span>
+        <span class="ai_q">나는 어떻게 쉬는 사람일까?</span>
+        <p class="ai_hint">제일 나 같은 걸 하나 골라보세요.<br>그림과 함께 나의 쉼 유형도 알려드려요.</p>
+        <div class="ai_chips">
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="sink" data-first="1"><span class="ai_chip__face"><span class="ai_chip__dot"></span>푹 파묻혀야 쉰 것 같아요</span></label>
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="lean"><span class="ai_chip__face"><span class="ai_chip__dot"></span>등을 길게 기대야 편해요</span></label>
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="liedown"><span class="ai_chip__face"><span class="ai_chip__dot"></span>앉아 있다 결국 눕게 돼요</span></label>
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="floor"><span class="ai_chip__face"><span class="ai_chip__dot"></span>바닥에 앉아야 마음이 놓여요</span></label>
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="myspot"><span class="ai_chip__face"><span class="ai_chip__dot"></span>내 자리 하나면 충분해요</span></label>
+          <label class="ai_chip"><input type="radio" name="ai_chip" value="hug"><span class="ai_chip__face"><span class="ai_chip__dot"></span>뭔가 안고 있어야 잠이 와요</span></label>
+        </div>
+        <p class="ai_err" id="ai_err-chip" role="alert"></p>
+      </fieldset>
+
+      <section class="ai_block">
+        <span class="ai_idx">STEP 02</span>
+        <label class="ai_q" for="ai_sentence">요즘, 언제 제일<br>쉬고 싶었어요?</label>
+        <p class="ai_hint">거창하지 않아도 돼요.<br>떠오르는 장면 한 줄이면 충분해요.</p>
+        <div class="ai_field">
+          <textarea id="ai_sentence" rows="2" maxlength="60"></textarea>
+        </div>
+        <span class="ai_cc" id="ai_cc">0 / 60</span>
+        <p class="ai_err" id="ai_err-sentence" role="alert"></p>
+      </section>
+
+      <section class="ai_block">
+        <span class="ai_idx">STEP 03<em>선택</em></span>
+        <span class="ai_q">그림 속에<br>나도 넣어볼까요?</span>
+        <!-- "머리 모양·안경·옷차림" 은 쓰지 않는다 — 옷차림은 '집에서 쉬는 나' 만 반영되고 한가위는 한복으로 바뀐다 -->
+        <p class="ai_hint">사진이 없어도 그림은 완성돼요.<br>올리면 나를 닮은 캐릭터로 그려드려요. 올린 사진은 그림이 완성되면 바로 지워져요.</p>
+        <button type="button" class="ai_photo" id="ai_photo-btn">
+          <svg viewBox="0 0 24 24"><path d="M3 7h4l2-2h6l2 2h4v12H3z"></path><circle cx="12" cy="13" r="3.2"></circle></svg>
+          <span id="ai_photo-label">사진 올리기</span>
+        </button>
+        <input type="file" id="ai_photo-input" accept="image/*" class="ai_sr" aria-label="사진 올리기">
+        <div id="ai_thumb"></div>
+        <p class="ai_hint" style="font-size:12px;margin-top:10px">※ 아이와 함께 찍은 사진도 괜찮아요. 아이는 실제 모습 대신 귀여운 캐릭터로 그려져요.</p>
+      </section>
+
+      <section class="ai_agree">
+        <!-- "갤러리에 올라가려면" 이 아니다 — 첫 동의는 필수라 없으면 그림 자체를 만들 수 없다 -->
+        <p class="ai_agree__lead">그림을 받으려면 아래 동의가 필요해요</p>
+        <label><input type="checkbox" id="ai_a1"><span><em>(필수)</em> 문장·그림을 쉼 갤러리에 공개하는 데 동의합니다</span></label>
+        <label><input type="checkbox" id="ai_a2"><span><em>(사진 첨부 시 필수)</em> 사진 수집·이용 및 처리 위탁에 동의합니다</span></label>
+        <label><input type="checkbox" id="ai_a3"><span>(선택) 내 문장·그림을 요기보 광고·홍보에 활용하는 데 동의합니다</span></label>
+        <p class="ai_err" id="ai_err-agree" role="alert"></p>
+      </section>
+
+      <button type="button" class="ai_cta" id="ai_submit">내 쉼 그려보기</button>
+      <p class="ai_ctafoot">그림은 2분 정도면 도착해요 · 회원은 참여 완료 시 적립금 3,000원</p>
+      <!-- 누르면 바로 그리기 시작한다 — 완성 전에 나가면 결과 화면으로 못 돌아온다 -->
+      <p class="ai_ctafoot ai_ctafoot--warn">⚠ 누르는 순간 그림 만들기가 시작돼요. 완성될 때까지 창을 닫거나 새로고침하지 말아주세요.</p>
+      <!-- 적립 상태 등. 회원이 확인되면 /quota 로 채운다. 횟수는 기본 무제한이라 보통 표시하지 않고, 서버가 제한을 걸었을 때만 "N회 남음" 이 나온다 -->
+      <p class="ai_quota" id="ai_quota" aria-live="polite"></p>
+      <!-- 지난 작업물 보러가기 — 만든 게 있는 회원에게만 보인다 -->
+      <button type="button" class="ai_mine__link" id="ai_mine-link" hidden>내가 만든 그림 보기</button>
+      <p class="ai_err" id="ai_err-submit" style="text-align:center" role="alert"></p>
+
+    </form>
+
+    <!-- 쉼 갤러리 전체 보기 — "내가 만든 그림 보기" 바로 아래 (결정 사항)
+         갤러리 파일의 클래스·변수·id 는 전부 g_ 로 시작해 이 페이지(ai_)와 겹치지 않는다. 폭은 최대 800 으로 같다.
+         #ai_root 안에 들어오면 스스로 임베드 모드로 앉는다 — 큰 제목·"나도 그려보기" 버튼은 접히고 탭·격자·쪽 번호만 남는다.
+         그림 만들기를 시작하면 이 페이지가 화면을 통째로 갈아끼우므로 그동안은 사라졌다가, 새로고침하면 제자리로 돌아온다. -->
+    <!--@import(/md/ai_gallery.html)-->
+
+    <section class="ai_notice">
+      <div class="t">유의사항</div>
+      <ul>
+        <li>이벤트 기간 : 2026년 9월 11일(금) ~ 9월 27일(일)</li>
+        <li>참여 대상 : 누구나 참여할 수 있어요 (적립금은 로그인·회원가입 후 지급)</li>
+        <li>그림은 <b>횟수 제한 없이</b> 여러 번 만들 수 있어요 (적립금은 회원 계정당 1회)</li>
+        <li>그림을 만드는 중에 창을 닫거나 새로고침하면 결과 화면으로 돌아올 수 없어요. 회원은 완성된 그림을 '내가 만든 그림'에서 다시 볼 수 있어요</li>
+        <li>참여 완료 시 <b>적립금 3,000원</b> 지급 · 회원 계정당 1회 (여러 번 만들어도 적립금은 한 번만)</li>
+        <li>비회원으로 만든 그림도 결과 화면에서 로그인하면 적립금을 받을 수 있어요 (그림을 만든 브라우저에서만)</li>
+        <li>사용 기간 9/11~9/27 · 30,000원 이상 구매 시 사용 가능</li>
+        <li>그림은 AI로 생성돼요. 같은 문장이라도 결과는 매번 조금씩 달라요.</li>
+        <li>올려주신 사진은 그림 변환 직후 삭제되며 별도로 보관하지 않습니다.</li>
+        <li>만 14세 미만 아동이 함께 있는 사진은 <b>아이의 모습을 그림에 반영하지 않고</b>, 임의의 AI 캐릭터로 대신 그려집니다</li>
+        <li>부적절한 문장·사진은 사전 안내 없이 공개에서 제외될 수 있습니다.</li>
+        <li>우수 사연 10편은 9월 말 요기보 공식 SNS 채널에 소개됩니다.</li>
+        <li>문의 : 고객센터 02-557-0920 (평일 10:00~17:30)</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- 카카오 공유 SDK — 결과 화면의 "친구에게 보내기" 와 보관함의 "카카오 공유" 가 쓴다.
+       도메인이 카카오 개발자센터에 등록돼 있어야 열린다. 안 뜨면 페이지는 링크 복사로 알아서 넘어간다. -->
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
+
+</div>
+
+<script>
+;(function () {
+  'use strict';
+  /* 마크업은 위에 정적으로 있고, 이 스크립트는 동작만 붙인다.
+     Cafe24 템플릿 파서와 부딪히지 않도록 템플릿 리터럴을 쓰지 않는다. */
+
+  var root = document.getElementById('ai_root');
+  if (!root || root.dataset.bound) return;
+  root.dataset.bound = '1';
+
+  var API_BASE = (root.dataset.apiBase || '').replace(/\/$/, '');
+  var MALL_ID  = root.dataset.mallId || 'yogibo';
+  var GALLERY_URL = root.dataset.galleryUrl || '/md/ai_gallery.html';   /* gallery-page.html 을 붙여넣은 스킨 파일 경로 */
+  /* 카카오 공유가 열어 줄 주소 — 카카오는 상대경로를 못 쓰므로 절대주소여야 한다. 비어 있으면 지금 페이지 주소로. */
+  var EVENT_URL = root.dataset.eventUrl || (location.origin + location.pathname);
+  var KAKAO_KEY = root.dataset.kakaoKey || '';
+  /* 비회원 참여 — 기본 허용 (결정 사항). 루트 div 의 data-members-only="1" 이면 옛 동작(회원 전용·로그인으로 보냄).
+     서버에도 같은 스위치(REST_MOMENT_MEMBERS_ONLY)가 있다. 둘이 어긋나면 서버가 loginRequired 로 답하고 페이지는 로그인으로 보낸다. */
+  var MEMBERS_ONLY = root.dataset.membersOnly === '1';
+  var GUEST_ICON = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.3" r="2.6"></circle><path d="M2.9 13.8c.6-2.7 2.7-4.2 5.1-4.2s4.5 1.5 5.1 4.2"></path></svg>';                          /* 카카오 개발자센터 JavaScript 키 (도메인 등록 필요) */
+  /* 숨김·삭제 같은 운영 조치는 이 페이지에 없다 — 관리 페이지(서버 /rest-admin.html)에서 한다. testid·yogibo 의 무제한 생성은 서버가 아이디로 판단한다. */
+
+  /* 진단 로그 — 운영에서 끄려면 루트 div 에 data-debug="0" 을 준다. */
+  var DEBUG = root.dataset.debug !== '0';
+  function log(){
+    if (!DEBUG || !window.console) return;
+    var a = Array.prototype.slice.call(arguments);
+    a.unshift('[쉼순간]');
+    console.log.apply(console, a);
+  }
+  log('페이지 진입 · origin =', location.origin, '· API =', API_BASE);
+  var MAX_LEN = 60, MAX_PHOTO_MB = 12, COLD_START = 50;
+
+  var PLACEHOLDERS = [
+    '예) 설거지 끝내고 소파에 털썩 앉는 순간',
+    "예) 퇴근길 지하철에서 '집 가면 바로 눕는다' 다짐할 때",
+    '예) 아이 재우고 거실 불 끄고 조용해졌을 때',
+    '예) 주말 아침, 알람 없이 눈 떴을 때',
+    '예) 장 보고 와서 짐 내려놓자마자'
+  ];
+  /* 옛 시안 이미지는 두지 않는다 (결정 사항) — 실제 참여작만 보여준다.
+     서버 응답이 오기 전이거나 아직 한 장도 없으면 갤러리 띠 자체를 접는다.
+     (예전에는 FTP 시안 6장을 깔아뒀는데, /recent 가 막히면 그게 계속 남아
+      "새 그림이 안 올라온다" 처럼 보였다.) */
+  var SEED = [];
+
+  var state = { chip:null, theme:'interior', sentence:'', photo:null, gallery:false, photoUse:false, marketing:false, quota:null };
+  var phTimer = null, thumbUrl = null, recent = SEED.slice(), total = null;
+
+  function q(s){ return root.querySelector(s); }
+  function qa(s){ return Array.prototype.slice.call(root.querySelectorAll(s)); }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+
+  /* 사진 없는 자리를 채우는 실루엣. 빈 회색 박스로 두지 않는다. */
+  function silhouette(i){
+    var body = (i % 2 === 0)
+      ? '<rect x="26" y="52" width="76" height="40" rx="20" transform="rotate(-12 64 72)"></rect><circle cx="34" cy="52" r="11"></circle>'
+      : '<rect x="18" y="66" width="84" height="26" rx="13"></rect><circle cx="30" cy="60" r="10"></circle>';
+    return '<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true" style="display:block">' +
+           '<g fill="#B9C6D0"><ellipse cx="61" cy="91" rx="50" ry="25" opacity=".55"></ellipse>' + body + '</g></svg>';
+  }
+
+  /* 회원 식별 — 경로 하나에 걸지 않는다.
+
+     이 몰은 Cafe24 앱 스크립트(cafe24.admerce.min.js)의 호스트가 DNS 에서 사라져
+     로드되지 않는다. 그 스크립트가 CAPP_ASYNC_METHODS 를 정의하는데,
+     CAFE24API.getMemberID / getCustomerInfo 가 전부 그것을 참조하므로
+     지금은 SDK 회원 메서드가 통째로 예외를 던진다.
+     그래서 몰 자체 트래킹 스크립트와 같은 다중 경로를 쓴다.
+
+       ① 스마트디자인이 채워준 data-member-id
+       ② 전역 변수 member_id · EC_MEMBER_ID · window.lshMemberid
+       ③ 쿠키 member_id · ec_member_id
+       ④ 몰 트래킹 스크립트가 남긴 localStorage 캐시 (confirmed_member_id, 30분)
+       ⑤ CAFE24API — 앱 스크립트가 복구되면 자동으로 다시 잡힌다
+
+     ②④는 다른 스크립트가 나중에 채우므로 매 틱 다시 본다. */
+  /* 최대 6초(12×500ms). 몰 자체 스크립트도 1초 간격 6회까지만 다시 본다 — 그 뒤에도 없으면 비회원으로 본다.
+     버튼을 누른 시점엔(폼 작성에 30초는 걸린다) 이미 끝나 있으므로, 버튼은 최대 1.5초만 더 기다리고 로그인으로 보낸다. */
+  var ID_RETRY_MAX = 12, ID_RETRY_MS = 500;
+
+  function cleanId(id){
+    if (!id) return null;
+    var v = String(id).trim();
+    if (!v || v === 'null' || v === 'undefined') return null;
+    if (v === 'GUEST' || v.indexOf('guest_') === 0) return null;
+    if (v.charAt(0) === '{') return null;   /* 변수가 치환되지 않고 그대로 들어온 경우 */
+    return v;
+  }
+
+  function fromGlobals(){
+    try { if (typeof member_id !== 'undefined') { var a = cleanId(member_id); if (a) return a; } } catch (e) {}
+    try { if (typeof EC_MEMBER_ID !== 'undefined') { var b = cleanId(EC_MEMBER_ID); if (b) return b; } } catch (e) {}
+    return cleanId(window.lshMemberid);
+  }
+
+  function fromCookie(){
+    var parts = String(document.cookie || '').split(';');
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim(), eq = p.indexOf('=');
+      if (eq < 0) continue;
+      var name = p.slice(0, eq);
+      if (name !== 'member_id' && name !== 'ec_member_id') continue;
+      var raw = p.slice(eq + 1);
+      try { raw = decodeURIComponent(raw); } catch (e) {}
+      var id = cleanId(raw);
+      if (id) return id;
+    }
+    return null;
+  }
+
+  function fromCache(){
+    try {
+      var v = localStorage.getItem('confirmed_member_id');
+      var exp = parseInt(localStorage.getItem('confirmed_member_expiry'), 10);
+      if (v && exp && Date.now() < exp) return cleanId(v);
+    } catch (e) {}
+    return null;
+  }
+
+  /* SDK 는 매 틱 다시 시도한다.
+
+     CAPP_ASYNC_METHODS 는 CAFE24API 보다 늦게 정의되므로 첫 시도는 거의 반드시
+     터진다. 한 번 터졌다고 포기하면 로그인 회원을 비회원으로 오인한다.
+     (같은 페이지의 csg 스크립트도 1초 간격으로 6회 더 재조회한다.)
+
+     로그는 첫 시도에서만 남긴다 — 안 그러면 같은 줄로 콘솔이 도배된다. */
+  function fromSdk(quiet, cb){
+    var attempts = [
+      ['getCustomerInfo', function (next) {
+        CAFE24API.getCustomerInfo(function (err, res) {
+          next(!err && res && res.customer ? res.customer.member_id : null);
+        });
+      }],
+      ['getMemberID', function (next) {
+        CAFE24API.getMemberID(function (res) { next(res); });
+      }]
+    ];
+
+    var idx = 0, settled = false;
+    function step(){
+      if (settled) return;
+      if (idx >= attempts.length) { settled = true; return cb(null); }
+      var name = attempts[idx][0], fn = attempts[idx][1];
+      idx++;
+      if (typeof CAFE24API[name] !== 'function') { if (!quiet) log('CAFE24API.' + name + ' 없음 — 건너뜀'); return step(); }
+      var answered = false;
+      try {
+        fn(function (v) {
+          if (answered || settled) return;
+          answered = true;
+          if (!quiet) log('CAFE24API.' + name + ' 응답 =', JSON.stringify(v));
+          var id = cleanId(v);
+          if (id) { settled = true; return cb(id); }
+          step();
+        });
+      } catch (e) {
+        if (!quiet) log('CAFE24API.' + name + ' 예외 —', e && e.message, '— 늦게 뜨는 값이라 계속 다시 물어봅니다');
+        if (!answered) step();
+      }
+    }
+    step();
+  }
+
+  var cachedMemberId = null, memberIdResolved = false, memberIdWaiters = [];
+
+  function resolveMemberId(id, source){
+    if (memberIdResolved) return;
+    log(id ? '✅ 회원 확인 — ID: ' + id + ' (경로: ' + source + ')'
+           : '❌ 비회원 — 전역/쿠키/캐시/SDK 전부 빈 값');
+    cachedMemberId = id;
+    memberIdResolved = true;
+    while (memberIdWaiters.length) memberIdWaiters.shift()(id);
+  }
+
+  function getMemberId(cb){
+    if (memberIdResolved) return cb(cachedMemberId);
+    memberIdWaiters.push(cb);
+  }
+  /* 버튼용 — ms 안에 확인이 안 끝나면 (null, true) 로 답한다. 확인이 끝났으면 즉시. */
+  function getMemberIdWithin(ms, cb){
+    if (memberIdResolved) return cb(cachedMemberId, false);
+    var done = false;
+    var t = setTimeout(function () { if (done) return; done = true; cb(null, true); }, ms);
+    memberIdWaiters.push(function (id) { if (done) return; done = true; clearTimeout(t); cb(id, false); });
+  }
+  /* 로그인 페이지로 자동으로 보내는 곳은 없다 (결정 사항).
+     비회원도 그림을 만들 수 있고, 로그인으로 가는 건 결과 화면에서 "적립금 받기" 를 직접 눌렀을 때뿐이다. */
+
+  /* 페이지 진입과 동시에 조회를 시작해 둔다 — 제출 시점에는 이미 준비돼 있다. */
+  (function () {
+    var fromTemplate = cleanId(root.dataset.memberId);
+    if (fromTemplate) return resolveMemberId(fromTemplate, 'data-member-id');
+
+    var sdkInited = false;
+
+    function tick(tries){
+      if (memberIdResolved) return;
+
+      var g = fromGlobals();   if (g) return resolveMemberId(g, '전역변수');
+      var c = fromCookie();    if (c) return resolveMemberId(c, '쿠키');
+      var s = fromCache();     if (s) return resolveMemberId(s, 'localStorage 캐시');
+
+      if (typeof CAFE24API !== 'undefined') {
+        if (!sdkInited) {
+          sdkInited = true;                 /* init 은 딱 한 번만 */
+          try {
+            var key = root.dataset.appKey;
+            if (key && typeof CAFE24API.init === 'function') CAFE24API.init(key);
+          } catch (e) { log('CAFE24API.init 예외 —', e && e.message); }
+        }
+        fromSdk(tries > 0, function (v) { if (v) resolveMemberId(v, 'CAFE24API'); });
+        if (memberIdResolved) return;
+      }
+
+      if (tries >= ID_RETRY_MAX) return resolveMemberId(null, '없음');
+      setTimeout(function () { tick(tries + 1); }, ID_RETRY_MS);
+    }
+
+    log('data-member-id 비어 있음 — 다중 경로 조회 시작 (최대 ' +
+        (ID_RETRY_MAX * ID_RETRY_MS / 1000) + '초)');
+    tick(0);
+  })();
+
+  /* Pretendard 이 실제로 도착했을 때만 자간을 조인다.
+     @import 는 비동기라 즉시 검사만으로는 놓친다 — fonts.ready 로 한 번 더 본다. */
+  function markPretendard(){
+    try { if (document.fonts && document.fonts.check('700 32px Pretendard')) root.classList.add('ai_pf'); }
+    catch (e) {}
+  }
+  markPretendard();
+  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(markPretendard); } catch (e) {}
+
+  function showErr(k, m){ var e = q('#ai_err-' + k); if (e) e.textContent = m; }
+  function clearErr(k){ showErr(k, ''); syncCta(); }
+
+  function firstUnmet(){
+    if (!state.chip) return { sel:'input[name="ai_chip"][data-first]', key:'chip', msg:'쉬는 자세를 하나만 골라주세요.' };
+    if (!state.sentence.trim()) return { sel:'#ai_sentence', key:'sentence', msg:'요즘 제일 쉬고 싶었던 순간을 한 줄로 남겨주세요.' };
+    if (!state.gallery) return { sel:'#ai_a1', key:'agree', msg:'갤러리 공개 동의가 필요해요.' };
+    if (state.photo && !state.photoUse) return { sel:'#ai_a2', key:'agree', msg:'사진을 올리려면 사진 수집·이용 동의가 필요해요.' };
+    return null;
+  }
+  /* 미충족이어도 버튼 모습은 그대로다. aria-disabled 만 바꾼다. */
+  function syncCta(){
+    var b = q('#ai_submit');
+    if (b) b.setAttribute('aria-disabled', firstUnmet() ? 'true' : 'false');
+  }
+
+  qa('[data-to]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var t = document.getElementById(b.getAttribute('data-to'));
+      if (t && t.hidden) t = document.getElementById('ai_gate');   /* 비회원이면 폼 대신 회원 안내로 */
+      if (t && !t.hidden) t.scrollIntoView({ behavior:'smooth', block:'start' });
+    });
+  });
+
+  /* 폼을 처음 건드리는 순간 회원 여부를 본다 — 비회원이면 그 자리에서 바로 로그인 안내로 바꾼다 (결정 사항).
+     아직 확인 중이면 확인이 끝나는 대로 같은 처리를 한다. 한 번만 건다. */
+  var gateChecked = false;
+  function ensureMemberOrGate(){
+    if (gateChecked || !MEMBERS_ONLY) return;       /* 비회원도 참여할 수 있으면 막지 않는다 */
+    gateChecked = true;
+    getMemberId(function (id) { if (!id) showGate(true); });
+  }
+  qa('input[name="ai_chip"]').forEach(function (r) {
+    r.addEventListener('change', function () { state.chip = r.value; clearErr('chip'); ensureMemberOrGate(); });
+  });
+
+  /* 예제 이미지는 FTP 의 example-<theme>.jpg — 서버가 없어도 보이도록 정적으로 붙인다 */
+  var EXAMPLE_BASE = (root.dataset.exampleBase || '').replace(/\/$/, '');
+  /* 카드에 data-src 가 있으면 그 주소를, 없으면 서버 예제(example-<theme>.jpg)를 쓴다 */
+  qa('.ai_style__img[data-example]').forEach(function (el) {
+    var src = el.getAttribute('data-src') || (EXAMPLE_BASE + '/example-' + el.getAttribute('data-example') + '.jpg');
+    el.style.backgroundImage = 'url(' + src + ')';
+  });
+  qa('input[name="ai_theme"]').forEach(function (r) {
+    if (r.checked) state.theme = r.value;
+    r.addEventListener('change', function () { state.theme = r.value; ensureMemberOrGate(); });
+  });
+
+  var ta = q('#ai_sentence'), cc = q('#ai_cc');
+  var pi = Math.floor(Math.random() * PLACEHOLDERS.length);
+  ta.placeholder = PLACEHOLDERS[pi];
+  phTimer = setInterval(function () {
+    if (document.activeElement === ta || ta.value) return;
+    pi = (pi + 1) % PLACEHOLDERS.length;
+    ta.placeholder = PLACEHOLDERS[pi];
+  }, 3200);
+  ta.addEventListener('focus', ensureMemberOrGate);
+  ta.addEventListener('input', function () {
+    if (ta.value.length > MAX_LEN) ta.value = ta.value.slice(0, MAX_LEN);
+    state.sentence = ta.value;
+    cc.textContent = ta.value.length + ' / ' + MAX_LEN;
+    cc.className = 'ai_cc' + (ta.value.length >= MAX_LEN ? ' is-max' : '');
+    clearErr('sentence');
+  });
+
+  var fileInput = q('#ai_photo-input');
+  q('#ai_photo-btn').addEventListener('click', function () { ensureMemberOrGate(); fileInput.click(); });
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    if (f.size > MAX_PHOTO_MB * 1024 * 1024) {
+      showErr('submit', '사진 용량이 너무 큽니다. ' + MAX_PHOTO_MB + 'MB 이하로 올려주세요.');
+      fileInput.value = '';
+      return;
+    }
+    state.photo = f;
+    q('#ai_photo-label').textContent = '사진 변경하기';
+    if (thumbUrl) URL.revokeObjectURL(thumbUrl);
+    thumbUrl = URL.createObjectURL(f);
+    q('#ai_thumb').innerHTML =
+      '<div class="ai_thumb"><img src="' + thumbUrl + '" alt="">' +
+      '<span class="nm">' + esc(f.name) + '</span>' +
+      '<button type="button" id="ai_photo-del">삭제</button></div>';
+    q('#ai_photo-del').addEventListener('click', function () {
+      if (thumbUrl) { URL.revokeObjectURL(thumbUrl); thumbUrl = null; }
+      state.photo = null; fileInput.value = '';
+      q('#ai_thumb').innerHTML = '';
+      q('#ai_photo-label').textContent = '사진 올리기';
+    });
+    clearErr('submit');
+  });
+
+  q('#ai_a1').addEventListener('change', function (e) { state.gallery  = e.target.checked; clearErr('agree'); });
+  q('#ai_a2').addEventListener('change', function (e) { state.photoUse = e.target.checked; clearErr('agree'); });
+  q('#ai_a3').addEventListener('change', function (e) { state.marketing = e.target.checked; });
+
+  q('#ai_submit').addEventListener('click', function () {
+    var unmet = firstUnmet();
+    if (unmet) {
+      /* 회색으로 꺼두는 대신, 무엇이 부족한지 그 자리로 데려간다 */
+      showErr(unmet.key, unmet.msg);
+      var el = q(unmet.sel);
+      if (el) {
+        el.scrollIntoView({ behavior:'smooth', block:'center' });
+        try { el.focus({ preventScroll:true }); } catch (e) { el.focus(); }
+      }
+      return;
+    }
+    var btn = q('#ai_submit');
+    if (btn.classList.contains('is-done')) return;           /* 횟수를 다 썼으면 아무 일도 안 한다 */
+    btn.setAttribute('aria-busy', 'true');
+    btn.innerHTML = '<span class="sp"></span>접수하는 중…';
+    showErr('submit', '');
+
+    getMemberIdWithin(1500, function (memberId, timedOut) {
+      if (!memberId && MEMBERS_ONLY) {
+        /* 회원 전용 모드(data-members-only="1") — 페이지를 옮기지 않고 회원 안내 패널만 보여준다 */
+        log('회원 전용 모드 · 비회원' + (timedOut ? ' (회원 확인이 늦어짐)' : '') + ' → 안내 패널');
+        btn.removeAttribute('aria-busy');
+        btn.textContent = '내 쉼 그려보기';
+        showGate(true);
+        return;
+      }
+      if (!memberId) log('비회원으로 참여합니다' + (timedOut ? ' (회원 확인이 늦어짐)' : ''));
+      var fd = new FormData();
+      fd.append('mallId', MALL_ID);
+      fd.append('chip', state.chip);
+      fd.append('theme', state.theme || 'interior');   /* 예제에서 고른 스타일 */
+      fd.append('sentence', state.sentence.trim());
+      fd.append('agreeMarketing', state.marketing ? '1' : '0');
+      if (memberId) fd.append('memberId', memberId);   /* 비회원이면 보내지 않는다 ('null' 문자열이 아이디로 오인되지 않게) */
+      if (state.photo) fd.append('photo', state.photo);
+
+      log('응모 전송 · memberId =', memberId, '· chip =', state.chip, '· theme =', state.theme, '· 사진 =', !!state.photo);
+      fetch(API_BASE + '/api/rest-moment/entry', { method:'POST', body:fd })
+        .then(function (r) { log('/entry 응답 status =', r.status); return r.json(); })
+        .then(function (d) {
+          if (d && d.loginRequired) {
+            /* 서버가 아직 회원 전용 설정이다(REST_MOMENT_MEMBERS_ONLY=1 이거나 재배포 전). 로그인으로 끌고 가지 않고 알리기만 한다 */
+            log('⚠ 서버가 loginRequired 로 답함 — 서버의 비회원 참여 설정·재배포를 확인하세요');
+            btn.removeAttribute('aria-busy');
+            btn.textContent = '다시 시도하기';
+            showErr('submit', d.message || '지금은 참여할 수 없어요. 잠시 후 다시 시도해주세요.');
+            return;
+          }
+          if (d && d.limitReached) {
+            btn.removeAttribute('aria-busy');
+            btn.classList.add('is-done');
+            btn.textContent = '생성 횟수를 모두 사용했어요';
+            showErr('submit', d.message || '');
+            return;
+          }
+          if (!d || !d.ok) throw new Error((d && d.message) || '응모에 실패했습니다.');
+          if (d.quota) state.quota = d.quota;             /* 서버가 횟수 제한을 걸었을 때 결과 화면의 "N회 남음" 에 쓴다 */
+          clearInterval(phTimer);
+          renderWaiting(d.entryId, d.jobId, d.claimToken || '', d.etaSec, d.ahead);
+        })
+        .catch(function (err) {
+          btn.removeAttribute('aria-busy');
+          btn.textContent = '다시 시도하기';
+          showErr('submit', err.message || '잠시 후 다시 시도해주세요.');
+        });
+    });
+  });
+
+  /* 빈 로딩 화면은 이탈 지점이라 대기 중에도 다른 참여자의 그림을 보여준다 */
+  /* claim: 접수 때 서버가 준 본인 증명 토큰. 비회원이 나중에 로그인해 적립을 받을 때 함께 보낸다. */
+  /* ── 예상 시간 카운트다운 ──
+     서버가 최근 완성 건의 평균과 앞에 선 건수로 etaSec 을 준다. 접수 응답의 값으로 바로 시작하고, 폴링마다 다시 맞춘다.
+     0 에 닿아도 멈추지 않는다 — "거의 다 됐어요" 로 바꾸고 서버가 큰 값을 다시 주면(재시도 등) 그때만 늘린다. */
+  var eta = { deadline:null, total:null, ahead:0, timer:null };
+  function fmtEta(s){
+    s = Math.max(0, Math.round(s));
+    var m = Math.floor(s / 60), r = s % 60;
+    if (m > 0) return '약 ' + m + '분' + (r ? ' ' + r + '초' : '');
+    return '약 ' + r + '초';
+  }
+  function setEta(sec, ahead){
+    if (typeof sec !== 'number' || !(sec >= 0)) return;
+    var now = Date.now();
+    var cur = eta.deadline == null ? null : (eta.deadline - now) / 1000;
+    /* 처음이거나 · 서버가 더 짧다고 하거나 · 크게(15초 넘는 값으로 5초 이상) 늘어난 경우만 받아들인다 —
+       서버는 마무리 단계에 최소 8초를 계속 주므로, 그 작은 값으로는 이미 내려간 카운터를 다시 올리지 않는다(8→2→8 방지).
+       재시도·대기열로 정말 길어지면(≈ 평균 이상) 받아들인다 */
+    var accept = cur == null || sec < cur - 5 || (sec > cur + 5 && sec > 15);
+    if (accept) {
+      eta.deadline = now + sec * 1000;
+      if (eta.total == null || sec > eta.total) eta.total = Math.max(sec, 1);
+    }
+    eta.ahead = ahead || 0;
+    tickEta();
+  }
+  function tickEta(){
+    var el = q('#ai_eta'), sub = q('#ai_eta-sub'), bar = q('#ai_bar i');
+    if (!el) return;
+    if (eta.deadline == null) { el.textContent = '예상 시간을 계산하고 있어요'; el.className = 'ai_wait__eta is-calc'; return; }
+    var left = (eta.deadline - Date.now()) / 1000;
+    var counting = left >= 0.5;                       /* fmtEta 가 반올림하므로 0.5 미만은 "약 0초" 가 된다 — 바로 마무리 문구로 */
+    el.className = 'ai_wait__eta';
+    el.textContent = counting ? fmtEta(left) + ' 남았어요' : '거의 다 됐어요';
+    if (sub) sub.textContent = eta.ahead > 0 ? '앞에 ' + eta.ahead + '명이 먼저 기다리고 있어요' : (counting ? '지금 내 그림을 그리고 있어요' : '마지막으로 다듬고 있어요');
+    if (bar && eta.total) bar.style.width = Math.min(97, Math.max(3, 100 * (1 - Math.max(0, left) / eta.total))) + '%';
+  }
+  function stopEta(){ if (eta.timer) { clearInterval(eta.timer); eta.timer = null; } }
+
+  /* 생성 중 이탈 가드 — 나가면 결과 화면으로 돌아올 수 없으므로, 닫기·새로고침·뒤로가기를 한 번 붙잡는다.
+     브라우저는 우리가 준 문구 대신 자체 확인창을 띄운다(스팸 방지 정책) — 그래도 실수로 닫는 것은 막아준다.
+     완성·실패 화면으로 넘어가면 바로 푼다. */
+  var leaveGuard = null;
+  function armLeaveGuard(){
+    if (leaveGuard) return;
+    leaveGuard = function (e) {
+      var msg = '그림을 만드는 중이에요. 지금 나가면 결과 화면으로 돌아올 수 없어요.';
+      e.preventDefault();
+      e.returnValue = msg;
+      return msg;
+    };
+    window.addEventListener('beforeunload', leaveGuard);
+  }
+  function disarmLeaveGuard(){
+    if (!leaveGuard) return;
+    window.removeEventListener('beforeunload', leaveGuard);
+    leaveGuard = null;
+  }
+
+  function renderWaiting(entryId, jobId, claim, etaSec, ahead){
+    root.innerHTML =
+      '<div class="ai_wait"><div class="ring"></div>' +
+      '<span class="ai_q">지금 그리는 중이에요 ✏️</span>' +
+      '<div class="ai_wait__eta is-calc" id="ai_eta">예상 시간을 계산하고 있어요</div>' +
+      '<p class="ai_wait__sub" id="ai_eta-sub"></p>' +
+      '<div class="ai_bar" id="ai_bar" role="progressbar" aria-label="진행"><i></i></div>' +
+      '<p class="ai_hint" style="margin-top:16px">잠시만 기다려주세요. 완성되면 여기에 바로 보여드릴게요.</p>' +
+      '<div class="ai_warn" role="alert"><i>⚠</i><div>' +
+        '<b>완성될 때까지 이 화면을 닫지 말아 주세요</b>' +
+        (cachedMemberId
+          ? '지금 나가거나 새로고침하면 이 화면으로 돌아올 수 없어요.' +
+            '<em>완성된 그림은 나중에 &lsquo;내가 만든 그림&rsquo;에서 다시 볼 수 있어요.</em>'
+          : '닫으면 그림을 다시 볼 수 없어요.') +
+      '</div></div></div>' + galleryBelow('기다리는 동안, 다른 분들의 쉼');
+    paint();
+    armLeaveGuard();
+    stopEta();
+    eta = { deadline:null, total:null, ahead:0, timer:setInterval(tickEta, 1000) };
+    setEta(etaSec, ahead);
+    poll(entryId, jobId, 0, claim || '');
+  }
+
+  /* 2초 × 60회(2분) 뒤에는 10초 간격으로 8분 더 본다.
+     생성이 늦어지는 것과 실패는 다르다 — 여기서 포기하면 회원의 횟수만 소모되고 완성본은 못 본다.
+     서버가 failed 라고 할 때만 실패 화면으로 간다. */
+  var POLL_FAST = 60, POLL_MAX = 108;
+
+  function poll(entryId, jobId, n, claim){
+    if (n > POLL_MAX) {
+      root.dispatchEvent(new CustomEvent('restmoment:fallback', { bubbles:true, detail:{
+        entryId:entryId, claimToken:claim, slow:true,
+        message:'그림이 아직 만들어지고 있어요. 잠시 후 아래 버튼으로 다시 확인해주세요.'
+      } }));
+      return;
+    }
+    if (n === POLL_FAST + 1) {
+      var h = q('.ai_wait .ai_hint');
+      if (h) h.textContent = '조금 더 걸리고 있어요 — 완성되면 여기에 바로 보여드릴게요';
+    }
+    setTimeout(function () {
+      fetch(API_BASE + '/api/rest-moment/job/' + encodeURIComponent(jobId))
+        .then(function (r) { if (r.status >= 500) throw new Error('http ' + r.status); return r.json(); })   /* 서버 일시 오류는 실패가 아니다 — 다시 폴링 */
+        .then(function (d) {
+          if (d && d.status === 'done') {
+            stopEta();
+            if (d.quota) state.quota = d.quota;
+            root.dispatchEvent(new CustomEvent('restmoment:done', { bubbles:true, detail:Object.assign({ entryId:entryId, claimToken:claim }, d) }));
+            return;
+          }
+          if (d && d.status === 'failed') {
+            stopEta();
+            log('❌ 생성 실패 · 서버 사유 =', d.reason || '(없음)', '· 시도 =', d.tries);
+            /* 실패해도 빈손으로 보내지 않는다 — 기본 실루엣 버전으로 완성한다 */
+            root.dispatchEvent(new CustomEvent('restmoment:fallback', { bubbles:true, detail:Object.assign({ entryId:entryId, claimToken:claim }, d) }));
+            return;
+          }
+          if (d && typeof d.etaSec === 'number') setEta(d.etaSec, d.ahead);
+          poll(entryId, jobId, n + 1, claim);
+        })
+        .catch(function () { poll(entryId, jobId, n + 1, claim); });
+    }, n > POLL_FAST ? 10000 : 2000);
+  }
+
+  function paint(){
+    /* 보여줄 그림이 없으면 띠를 통째로 접는다 — 빈 회색 상자를 남기지 않는다 */
+    qa('.ai_gallery').forEach(function (sec) { sec.hidden = !recent.length; });
+    var track = q('#ai_track');
+    if (track) {
+      track.innerHTML = recent.map(function (it, i) {
+        var badge = it.src === 'photo' ? '📷 사진으로 그린' : '✏️ 문장으로 그린';   /* 둘 다 그림이다 — 무엇으로 그렸는지로 나눈다 */
+        var head = it.imageUrl
+          ? '<div class="i" style="background-image:url(' + esc(it.imageUrl) + ')">'
+          : '<div class="i">' + silhouette(i);
+        var full = String(it.caption || '');
+        var brief = full.length > 20 ? full.slice(0, 20) + '…' : full;   /* 카드엔 20자까지, 전체 문장은 팝업에서 */
+        return '<article class="ai_art"' + (it.imageUrl ? ' data-lb-img="' + esc(it.imageUrl) + '" tabindex="0" role="button" aria-label="그림 크게 보기"' : '') + ' data-cap="' + esc(full) + '">' + head +
+               '<span class="bd">' + badge + '</span></div>' +
+               '<p class="c" title="' + esc(full) + '">' + esc(brief) + '</p>' +
+               /* 유형 · 가린 아이디(서버가 앞 두 글자만 남겨 준다. testid 로 만든 건은 서버가 임의 아이디를 붙인다) */
+               '<p class="m">' + esc(it.type || (it.src === 'photo' ? '사진으로 그린 쉼' : '문장으로 그린 쉼')) +
+                 (it.guest ? ' · <span class="ai_guest">' + GUEST_ICON + '비회원</span>' : (it.displayId ? ' · ' + esc(it.displayId) : '')) + '</p>' +
+               '</article>';
+      }).join('');
+    }
+    var proof = q('#ai_proof');
+    if (proof) {
+      proof.innerHTML = recent.slice(0, 3).map(function (it, i) {
+        return it.imageUrl
+          ? '<div class="t" style="background-image:url(' + esc(it.imageUrl) + ')"></div>'
+          : '<div class="t">' + silhouette(i) + '</div>';
+      }).join('');
+    }
+    /* 콜드 스타트 — 0 을 노출하지 않는다 */
+    var line = q('#ai_proofline'), cnt = q('#ai_count'), live = q('#ai_live');
+    if (total === null) {
+      if (line) line.textContent = '';
+      if (cnt) cnt.textContent = '';
+      if (live) live.style.display = 'none';
+    } else if (total < COLD_START) {
+      if (line) line.textContent = '오늘 시작된 이벤트예요. 첫 그림을 남겨보세요.';
+      if (cnt)  cnt.textContent  = '오늘 시작된 이벤트예요. 첫 그림을 남겨보세요.';
+      if (live) live.style.display = 'none';
+    } else {
+      /* "명" 이 아니라 "개" — 횟수 제한이 없어 한 사람이 여러 장 만든다 */
+      if (line) line.innerHTML = '지금까지 <b>' + total.toLocaleString() + '</b>개의 쉼이 그려졌어요';
+      if (cnt)  cnt.innerHTML  = '지금까지 <b>' + total.toLocaleString() + '</b>개의 쉼이 그려졌어요';
+      if (live) live.style.display = '';
+    }
+  }
+
+  /* ── 결과 화면 ──
+     적립금은 여기서 "적립금 받기" 를 눌렀을 때만 나간다. 응모 시점에는 절대 지급하지 않는다.
+     서버가 회원당 1회를 보장하고(rewards unique index), 응답의 rewarded/alreadyDone 으로 버튼을 잠근다. */
+  var REWARD_LABEL = '적립금 3,000원 받기';
+
+  /* 칩 → 나의 쉼 유형 카피 (최종 카피 확정본) */
+  var TYPE_COPY = {
+    '무너지는 사람':      ['하루의 무게를 통째로 내려놓아요.', '받아주는 자리가 필요한 유형이에요.'],
+    '기대는 사람':        ['등 뒤에 기댈 곳이 있어야 편해요.', '받쳐주는 자리가 꼭 필요한 유형이에요.'],
+    '눕는 사람':          ['앉아 있다가도 결국 눕게 돼요.', '누워야 비로소 쉬는 유형이에요.'],
+    '바닥에 앉는 사람':   ['높은 자리보다 낮은 자리가 편해요.', '바닥에 앉아야 마음이 놓이는 유형이에요.'],
+    '내 자리를 두는 사람': ['쉬는 데 많은 게 필요하지 않아요.', '늘 내 자리로 돌아오는 유형이에요.'],
+    '안는 사람':          ['품이 비어 있으면 잠이 안 와요.', '안을 것이 있어야 쉬는 유형이에요.']
+  };
+  function fmtDate(ymd){   /* 2026-09-11 → 2026. 09. 11 */
+    var m = String(ymd || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? m[1] + '. ' + m[2] + '. ' + m[3] : '';
+  }
+
+  /* 결과 화면 맨 아래 "다시 만들기" — 남은 횟수를 같이 보여주고, 다 썼으면 링크를 끈다. 마스터는 제한 없음 */
+  function againLink(qt){
+    if (qt && !qt.unlimited && typeof qt.left === 'number') {
+      if (qt.left <= 0) return '<p class="ai_again is-off">생성 횟수를 모두 사용했어요 (계정당 ' + (qt.max || 3) + '회)</p>';
+      return '<a class="ai_again" href="' + esc(location.pathname) + '">다른 순간으로 또 그려보기 · ' + qt.left + '회 더 만들 수 있어요</a>';
+    }
+    return '<a class="ai_again" href="' + esc(location.pathname) + '">다른 순간으로 또 그려보기</a>';
+  }
+
+  /* ── 회원 전용 안내 · 남은 횟수 ── */
+  /* scroll: 버튼을 눌러서 온 경우에만 화면을 옮긴다. 페이지 로드 뒤 회원 확인이 끝나며 바뀌는 경우엔 조용히 폼만 바꾼다 */
+  function showGate(scroll){
+    var g = q('#ai_gate'), f = q('#ai_form');
+    if (!g) return;
+    var back = location.pathname + location.search;
+    var login = q('#ai_login');
+    if (login) login.setAttribute('href', '/member/login.html?returnUrl=' + encodeURIComponent(back));
+    g.hidden = false;
+    if (f) f.hidden = true;
+    if (scroll) g.scrollIntoView({ behavior:'smooth', block:'center' });
+  }
+  function renderQuota(qt){
+    var el = q('#ai_quota'), btn = q('#ai_submit');
+    if (!el) return;
+    if (!qt) { el.innerHTML = ''; return; }
+    state.quota = qt;
+    var parts = [];
+    if (qt.unlimited) {
+      /* 제한이 없으면 횟수 이야기를 하지 않는다. 관리자 아이디(testid·yogibo)에게만 표시 — 옛 서버는 master 필드가 없어 unlimited 가 곧 관리자였다 */
+      if (qt.master || qt.master === undefined) parts.push('<span class="pill ok">관리자 계정 · 생성 제한 없음</span>');
+    } else {
+      var left = Math.max(0, Number(qt.left) || 0), max = qt.max || 3, used = Math.max(0, Number(qt.used) || 0);
+      if (left <= 0) {
+        parts.push('<span class="pill warn">생성 횟수를 모두 사용했어요 (' + max + '회)</span>');
+        if (btn) { btn.classList.add('is-done'); btn.textContent = '생성 횟수를 모두 사용했어요'; }
+      } else {
+        parts.push('그림 만들기 <b>' + max + '회</b> 중 <b>' + used + '회</b> 사용 · <b>' + left + '회</b> 남았어요');
+      }
+    }
+    if (qt.rewarded) parts.push('<span class="pill ok">적립금 3,000원 지급완료</span>');
+    el.innerHTML = parts.join(' ');
+    /* 만든 게 있는 회원에게만 보관함 입구를 연다 */
+    var mineLink = q('#ai_mine-link');
+    if (mineLink) mineLink.hidden = !(Number(qt.used) > 0);
+  }
+  /* 비회원 — 폼은 그대로 열어두고, 버튼 아래에 "로그인하면 적립금" 한 줄만 */
+  function renderGuestQuota(){
+    var el = q('#ai_quota');
+    if (!el) return;
+    el.innerHTML = '<span class="pill">비회원</span> 그림을 받은 뒤 적립금 받기를 누르면 로그인하고 3,000원을 받을 수 있어요';
+  }
+
+  /* ── 적립금 다시 받기 바 ──
+     완성된 그림은 있는데 적립금을 아직 안 받은 회원에게 화면 하단에 크게 한 번 더 띄운다 (결정 사항).
+     서버는 entryId 없이 아이디만 보내도 그 회원의 완성 응모를 찾아 지급하고, 계정당 1회를 보장한다. */
+  function showRewardBar(memberId){
+    if (q('#ai_rbar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'ai_rbar'; bar.className = 'ai_rbar';
+    bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', '적립금 받기');
+    bar.innerHTML =
+      '<div class="ai_rbar__box">' +
+        '<div class="ai_rbar__txt">' +
+          '<span class="ai_rbar__t" id="ai_rbar-t">참여하고 아직 안 받은 적립금이 있어요</span>' +
+          '<span class="ai_rbar__amt">3,000원</span>' +
+          '<span class="ai_rbar__note" id="ai_rbar-note" role="alert"></span>' +
+        '</div>' +
+        '<button type="button" class="ai_rbar__btn" id="ai_rbar-btn">지금 받기</button>' +
+        '<button type="button" class="ai_rbar__x" id="ai_rbar-x" aria-label="닫기">&times;</button>' +
+      '</div>';
+    root.appendChild(bar);
+    root.classList.add('has-rbar');
+    log('적립금 미수령 회원 — 하단 적립 바 표시');
+
+    var btn = q('#ai_rbar-btn'), note = q('#ai_rbar-note'), title = q('#ai_rbar-t');
+    function closeBar(){
+      bar.classList.add('is-out');
+      setTimeout(function () { if (bar.parentNode) bar.parentNode.removeChild(bar); root.classList.remove('has-rbar'); }, 260);
+    }
+    function settle(msg, label){
+      btn.removeAttribute('aria-busy');
+      btn.disabled = true;
+      btn.textContent = label;
+      title.textContent = msg;
+      if (state.quota) { state.quota.rewarded = true; renderQuota(state.quota); }   /* 버튼 아래 줄도 "지급완료" 로 */
+      setTimeout(closeBar, 2800);
+    }
+    q('#ai_rbar-x').addEventListener('click', closeBar);
+    btn.addEventListener('click', function () {
+      if (btn.getAttribute('aria-busy') === 'true' || btn.disabled) return;
+      btn.setAttribute('aria-busy', 'true');
+      btn.innerHTML = '<span class="sp"></span>지급 중';
+      note.textContent = '';
+      log('적립 바 · 적립금 요청 · memberId =', memberId);
+      fetch(API_BASE + '/api/rest-moment/reward', {
+        method:'POST', headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({ memberId: memberId })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res && res.ok) return settle('적립 완료! 마이페이지에서 확인할 수 있어요', '완료');
+          if (res && res.alreadyDone) return settle('이미 받으신 적립금이에요', '완료');
+          if (res && res.pending) {                         /* 결과 확인 중 — 잠그되 완료라고 하지 않는다 */
+            btn.removeAttribute('aria-busy'); btn.disabled = true; btn.textContent = '확인 중';
+            note.textContent = res.message || '';
+            return;
+          }
+          btn.removeAttribute('aria-busy');
+          btn.textContent = '다시 받기';
+          note.textContent = (res && res.message) || '잠시 후 다시 시도해주세요.';
+        })
+        .catch(function () {
+          btn.removeAttribute('aria-busy');
+          btn.textContent = '다시 받기';
+          note.textContent = '잠시 후 다시 시도해주세요.';
+        });
+    });
+  }
+
+  function applyMember(id){
+    var el = q('#ai_quota');
+    if (!id) {
+      if (MEMBERS_ONLY) { if (el) el.textContent = ''; showGate(); return; }
+      renderGuestQuota();
+      return;
+    }
+    fetch(API_BASE + '/api/rest-moment/quota?memberId=' + encodeURIComponent(id) + '&_=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.ok) {
+          log('횟수 · 사용', d.used, '/', d.max, '· 완성', d.done, '· 남음', d.unlimited ? '무제한' : d.left, '· 적립', d.rewarded ? '완료' : '아직');
+          renderQuota(d);
+          if (Number(d.done) > 0 && !d.rewarded) showRewardBar(id);   /* 참여했는데 안 받았다 → 하단에 크게 */
+        }
+        else if (el) el.textContent = '';
+      })
+      .catch(function (e) { log('횟수 조회 실패', e && e.message); if (el) el.textContent = ''; });
+  }
+  /* 확인이 끝날 때까지(최대 6초) 버튼 아래에 상태를 보여준다 — 아무 말 없이 기다리게 하지 않는다 */
+  (function () { var el = q('#ai_quota'); if (el && !memberIdResolved) el.textContent = '회원 확인 중…'; })();
+
+  function galleryBelow(title){
+    return '<div class="ai_col"><section class="ai_gallery" style="margin-top:32px">' +
+           '<div class="ai_gallery__head"><h2 class="ai_h2">' + title + '</h2></div>' +
+           '<div class="ai_trackwrap"><button type="button" class="ai_nav prev" aria-label="이전 그림">&lsaquo;</button>' +
+           '<div class="ai_track" id="ai_track"></div>' +
+           '<button type="button" class="ai_nav next" aria-label="다음 그림">&rsaquo;</button></div>' +
+           '<a class="ai_gallery__cta" href="' + esc(GALLERY_URL) + '">다른 사람들은 어떻게 쉴까? 구경하러 가기 →</a>' +
+           '</section></div>';
+  }
+
+  /* ── 카카오 공유 ──
+     기존 이벤트(10초 디톡스)에서 쓰던 방식 그대로: SDK 2.x 는 Kakao.Share, 1.x 는 Kakao.Link.
+     피드 템플릿의 imageUrl 은 카카오 서버가 직접 긁어가므로 반드시 공개 https 주소여야 한다 (우리 FTP 주소가 그렇다).
+     SDK 가 안 뜨거나 도메인이 등록 안 돼 있으면 링크 복사로 떨어진다 — 공유 자체가 실패하지는 않게. */
+  var kakaoReady = false;
+  function initKakao(){
+    if (kakaoReady) return true;
+    if (typeof Kakao === 'undefined' || !KAKAO_KEY) return false;
+    try { if (!Kakao.isInitialized()) Kakao.init(KAKAO_KEY); kakaoReady = !!Kakao.isInitialized(); }
+    catch (e) { log('카카오 초기화 실패 —', e && e.message); }
+    return kakaoReady;
+  }
+  function kakaoShareApi(){
+    if (typeof Kakao === 'undefined') return null;
+    return (typeof Kakao.Share !== 'undefined' && Kakao.Share) || (typeof Kakao.Link !== 'undefined' && Kakao.Link) || null;
+  }
+  function copyLink(url, note){
+    var done = function () { if (note) { note.className = 'ai_result__note is-ok'; note.textContent = '링크를 복사했어요. 친구에게 붙여넣어 보내세요.'; } };
+    try { navigator.clipboard.writeText(url).then(done, function () { window.open(url, '_blank'); }); }
+    catch (e) { window.open(url, '_blank'); }
+  }
+  function shareKakao(d, note){
+    var img = d.shareUrl || d.imageUrl || '';
+    var cap = String(d.sentence || d.caption || '').trim();
+    var api = initKakao() ? kakaoShareApi() : null;
+    if (!api || !img) {
+      log('카카오 공유 불가 — SDK/키/이미지 확인. 링크 복사로 대체');
+      copyLink(img || EVENT_URL, note);
+      return;
+    }
+    try {
+      api.sendDefault({
+        objectType: 'feed',
+        content: {
+          title: '나의 쉼 순간 · 요기보',
+          description: cap ? '“' + cap + '”' : '한 문장만 남기면 나만의 쉼 그림이 완성돼요',
+          imageUrl: img,
+          link: { mobileWebUrl: EVENT_URL, webUrl: EVENT_URL }
+        },
+        buttons: [{ title: '나도 만들어보기', link: { mobileWebUrl: EVENT_URL, webUrl: EVENT_URL } }]
+      });
+      if (note) { note.className = 'ai_result__note is-ok'; note.textContent = '카카오톡으로 보냈어요.'; }
+    } catch (e) {
+      log('카카오 공유 실패 —', e && e.message);
+      copyLink(img, note);
+    }
+  }
+
+  /* ── 내 그림 보관함 ── 결과 화면을 닫은 뒤에도 지난 작업물을 다시 보고 공유한다 */
+  var mineCache = null;
+  function closeMine(){
+    var m = q('#ai_mine');
+    if (m) m.hidden = true;
+    document.documentElement.style.overflow = '';
+  }
+  function mineRow(it){
+    var meta = [fmtDate(it.date), it.type].filter(Boolean).join(' · ');
+    var save = it.shareUrl || it.imageUrl;
+    return '<div class="ai_mine__row" data-mine-id="' + esc(it.id) + '">' +
+      '<div class="ai_mine__thumb" data-lb-img="' + esc(it.imageUrl) + '" data-cap="' + esc(it.caption || '') + '"' +
+        ' style="background-image:url(' + esc(it.imageUrl) + ')" role="button" tabindex="0" aria-label="그림 크게 보기"></div>' +
+      '<div class="ai_mine__info">' +
+        '<p class="ai_mine__cap">' + esc(it.caption || '') + '</p>' +
+        '<p class="ai_mine__meta">' + esc(meta) + (it.approved ? '' : ' · <span class="pending">검수 중</span>') + '</p>' +
+        '<div class="ai_mine__acts">' +
+          (save ? '<a href="' + esc(save) + '" target="_blank" rel="noopener" download>저장</a>' : '') +
+          '<button type="button" class="k" data-mine-share="' + esc(it.id) + '">카카오 공유</button>' +
+        '</div>' +
+      '</div></div>';
+  }
+  function renderMine(items){
+    var body = q('#ai_mine-body');
+    if (!body) return;
+    body.innerHTML = (items && items.length)
+      ? items.map(mineRow).join('')
+      : '<p class="ai_mine__empty">아직 만든 그림이 없어요.<br>한 문장만 남기면 바로 만들어져요.</p>';
+  }
+  /* 대기·결과 화면이 root 의 innerHTML 을 통째로 갈아끼우므로, 보관함은 열 때마다 만든다 (팝업과 같은 방식) */
+  function ensureMine(){
+    var m = q('#ai_mine');
+    if (m) return m;
+    m = document.createElement('div');
+    m.id = 'ai_mine'; m.className = 'ai_mine'; m.hidden = true;
+    m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', '내가 만든 그림');
+    m.innerHTML =
+      '<div class="ai_mine__box">' +
+        '<div class="ai_mine__head">' +
+          '<span class="ai_mine__title">내가 만든 그림</span>' +
+          '<button type="button" class="ai_mine__x" id="ai_mine-x" aria-label="닫기">&times;</button>' +
+        '</div>' +
+        '<div class="ai_mine__body" id="ai_mine-body"></div>' +
+      '</div>';
+    root.appendChild(m);
+    return m;
+  }
+  function openMine(){
+    var m = ensureMine();
+    m.hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    if (mineCache) { renderMine(mineCache); return; }
+    q('#ai_mine-body').innerHTML = '<p class="ai_mine__empty">불러오는 중…</p>';
+    getMemberId(function (id) {
+      if (!id) { renderMine([]); return; }
+      fetch(API_BASE + '/api/rest-moment/mine?memberId=' + encodeURIComponent(id))
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d || !d.ok) throw new Error('불러오지 못했어요');
+          mineCache = d.items || [];
+          log('내 그림', mineCache.length + '장');
+          renderMine(mineCache);
+        })
+        .catch(function (e) {
+          log('내 그림 조회 실패', e && e.message);
+          q('#ai_mine-body').innerHTML = '<p class="ai_mine__empty">불러오지 못했어요. 잠시 후 다시 시도해주세요.</p>';
+        });
+    });
+  }
+  /* 보관함 안의 버튼들 — 화면이 갈아끼워져도 살아 있도록 루트에 위임한다 */
+  root.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('#ai_mine-link')) { openMine(); return; }
+    if (e.target.closest('#ai_mine-x') || e.target.id === 'ai_mine') { closeMine(); return; }
+    var sb = e.target.closest('[data-mine-share]');
+    if (sb) {
+      var id = sb.getAttribute('data-mine-share');
+      var it = (mineCache || []).filter(function (x) { return x.id === id; })[0];
+      if (it) shareKakao(it, null);
+    }
+  });
+  root.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    var m = q('#ai_mine');
+    if (m && !m.hidden) closeMine();
+  });
+
+  function renderResult(d){
+    var art = d.imageUrl
+      ? '<img src="' + esc(d.imageUrl) + '" alt="내 쉼 순간 그림">'
+      : '<div class="i">' + silhouette(0) + '</div>';
+    var saveUrl = d.shareUrl || d.imageUrl;           /* 저장·공유는 문장이 들어간 합성본 */
+    var copy = TYPE_COPY[d.type] || null;
+    var meta = [fmtDate(d.date), d.type].filter(Boolean).join(' · ');
+    root.innerHTML =
+      '<div class="ai_result">' +
+        '<span class="ai_q">쉬고 싶던 그 순간이,<br>그림이 됐어요</span>' +
+        '<div class="ai_result__art">' + art +
+          '<p class="ai_result__cap">&ldquo;' + esc(d.sentence || '') + '&rdquo;</p>' +
+          '<p class="ai_result__meta">' + esc(meta) + '</p>' +
+        '</div>' +
+        '<div class="ai_result__acts">' +
+          '<button type="button" class="ai_kakao" id="ai_share-kakao">' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3C6.9 3 2.8 6.3 2.8 10.3c0 2.6 1.7 4.9 4.3 6.2-.2.7-.7 2.5-.8 2.9-.1.5.2.5.4.4.2-.1 2.7-1.8 3.7-2.5.5.1 1.1.1 1.6.1 5.1 0 9.2-3.3 9.2-7.1S17.1 3 12 3z"/></svg>' +
+            '친구에게 보내기' +
+          '</button>' +
+          (saveUrl ? '<a class="ai_btn2" href="' + esc(saveUrl) + '" target="_blank" rel="noopener" download>그림 저장하기</a>' : '') +
+          '<p class="ai_result__tags">#나의쉼순간 #요기보</p>' +
+          '<p class="ai_result__note" id="ai_share-note"></p>' +
+          '<button type="button" class="ai_mine__link" id="ai_mine-link">내가 만든 그림 모아보기</button>' +
+        '</div>' +
+        (copy ? '<section class="ai_type"><span class="ai_idx">나의 쉼 유형</span>' +
+                '<div class="ai_type__name">당신은 &lsquo;' + esc(d.type) + '&rsquo;이에요</div>' +
+                '<p class="ai_type__desc">' + esc(copy[0]) + '<br>' + esc(copy[1]) + '</p></section>' : '') +
+        (d.rewarded
+          /* 이미 받은 계정 — 이 응모로든 전에 만든 응모로든. 버튼은 처음부터 "지급완료" 로 잠겨 보인다 (계정당 1회) */
+          ? '<section class="ai_reward is-done">' +
+              '<p class="ai_reward__t">적립금은 이미 받으셨어요</p>' +
+              '<div class="ai_reward__amt">3,000원</div>' +
+              '<p class="ai_reward__s">적립금은 계정당 한 번만 지급돼요.</p>' +
+              '<button type="button" class="ai_cta is-done" id="ai_reward">적립금 지급완료</button>' +
+              '<p class="ai_result__note is-ok" id="ai_reward-note"></p>' +
+            '</section>'
+          : '<section class="ai_reward">' +
+              '<p class="ai_reward__t">오늘의 쉼값이 도착했어요</p>' +
+              '<div class="ai_reward__amt">3,000원</div>' +
+              '<p class="ai_reward__s">버튼을 누르면 바로 적립돼요. (계정당 1회)</p>' +
+              '<button type="button" class="ai_cta" id="ai_reward">' + REWARD_LABEL + '</button>' +
+              '<p class="ai_result__note" id="ai_reward-note"></p>' +
+            '</section>') +
+        againLink(d.quota || state.quota) +
+      '</div>' + galleryBelow('다른 분들은 이렇게 쉬어요');
+    paint();
+    bindReward(d);
+    mineCache = null;                       /* 방금 한 장 늘었다 — 보관함은 다시 불러온다 */
+    fetchRecent('완성 직후');               /* 방금 만든 그림이 아래 띠에 바로 보이게 */
+    var sb = q('#ai_share-kakao');
+    if (sb) sb.addEventListener('click', function () { shareKakao(d, q('#ai_share-note')); });
+  }
+
+  function renderFallback(d){
+    root.innerHTML =
+      '<div class="ai_result">' +
+        '<span class="ai_q">그림을 완성하지 못했어요</span>' +
+        '<p class="ai_hint" style="margin-top:8px">' + esc((d && d.message) || '잠시 후 다시 시도해주세요.') + '</p>' +
+        '<div class="ai_result__acts">' +
+          (d && d.entryId
+            ? '<a class="ai_cta" style="text-decoration:none" href="' + esc(location.pathname) + '?ai_entry=' + encodeURIComponent(d.entryId) + (d.claimToken ? '&ai_claim=' + encodeURIComponent(d.claimToken) : '') + '">결과 다시 확인하기</a>'
+            : '') +
+          '<a class="ai_btn2" href="' + esc(location.pathname) + '">다시 만들기</a>' +
+        '</div>' +
+      '</div>' + galleryBelow('다른 분들은 이렇게 쉬어요');
+    paint();
+  }
+
+  function bindReward(d){
+    var btn = q('#ai_reward'), note = q('#ai_reward-note');
+    if (!btn || !note) return;
+    function lock(msg, label){
+      btn.removeAttribute('aria-busy');
+      btn.classList.add('is-done');
+      btn.textContent = label || '적립금 지급 완료';
+      note.className = 'ai_result__note is-ok';
+      note.textContent = msg || '';
+    }
+    function fail(msg){
+      btn.removeAttribute('aria-busy');
+      btn.textContent = REWARD_LABEL;
+      note.className = 'ai_result__note';
+      note.textContent = msg || '잠시 후 다시 시도해주세요.';
+    }
+    if (d.rewarded) return;                     /* 결과 화면이 이미 "적립금 지급완료" 로 잠가 그렸다 — 같은 문장을 또 쓰지 않는다 */
+    /* 비회원으로 만든 경우 — 버튼과 설명을 "로그인하고 받기" 로 */
+    getMemberId(function (id) {
+      if (id) return;
+      btn.textContent = '로그인하고 적립금 받기';
+      var sub = btn.parentNode && btn.parentNode.querySelector('.ai_reward__s');
+      if (sub) sub.textContent = '로그인하면 방금 만든 이 그림으로 바로 받을 수 있어요. (회원 계정당 1회)';
+    });
+
+    btn.addEventListener('click', function () {
+      if (btn.getAttribute('aria-busy') === 'true' || btn.classList.contains('is-done')) return;
+      getMemberId(function (memberId) {
+        if (!memberId) {
+          /* 비회원 — 로그인하고 돌아오면 같은 응모의 결과 화면으로 복귀해 받는다 (entryId·claim 을 URL 에 싣는다) */
+          var back = location.pathname + (d.entryId ? '?ai_entry=' + encodeURIComponent(d.entryId) + (d.claimToken ? '&ai_claim=' + encodeURIComponent(d.claimToken) : '') : '');
+          btn.innerHTML = '<span class="sp"></span>로그인 페이지로 이동…';
+          location.href = '/member/login.html?returnUrl=' + encodeURIComponent(back);
+          return;
+        }
+        btn.setAttribute('aria-busy', 'true');
+        btn.innerHTML = '<span class="sp"></span>지급 중…';
+        note.textContent = '';
+        log('적립금 요청 · memberId =', memberId, '· entryId =', d.entryId);
+        fetch(API_BASE + '/api/rest-moment/reward', {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json' },
+          body: JSON.stringify({ memberId: memberId, entryId: d.entryId || null, claimToken: d.claimToken || null })
+        })
+          .then(function (r) { log('/reward 응답 status =', r.status); return r.json(); })
+          .then(function (res) {
+            if (res && (res.ok || res.alreadyDone)) return lock(res.message);
+            /* 서버가 결과를 확정 못 한 상태 — 잠그되 "완료"라고 하지 않는다. 재클릭해도 서버가 같은 답을 준다. */
+            if (res && res.pending) return lock(res.message, '적립 확인 중');
+            fail(res && res.message);
+          })
+          .catch(function () { fail(); });
+      });
+    });
+  }
+
+  root.addEventListener('restmoment:done',     function (e) { disarmLeaveGuard(); renderResult(e.detail || {}); });
+  root.addEventListener('restmoment:fallback', function (e) { disarmLeaveGuard(); renderFallback(e.detail || {}); });
+
+  paint();
+  syncCta();
+
+  /* 미리보기용 ai_demo 분기는 없앴다 — 그 안의 옛 시안 6장이 "예전 그림이 남아 있다" 의 마지막 흔적이었고,
+     몰에는 그 파일(./assets/…)이 없어 깨진 이미지만 나왔다. 이제 화면에는 서버가 준 실제 참여작만 뜬다. */
+
+  /* 갤러리 띠 새로고침.
+     · _=타임스탬프 — 브라우저가 옛 응답을 캐시해 새 그림이 안 보이는 것을 막는다
+     · 완성 직후·다른 탭에서 돌아왔을 때 다시 읽는다 (그래야 방금 만든 내 그림이 바로 보인다) */
+  var recentAt = 0, recentBusy = false;
+  function fetchRecent(why){
+    if (recentBusy) return;
+    recentBusy = true;
+    recentAt = Date.now();
+    fetch(API_BASE + '/api/rest-moment/recent?limit=8&_=' + recentAt, { cache: 'no-store' })
+      .then(function (r) {
+        if (r.status === 403) log('⚠ /recent 403 — 서버 허용목록에 ' + location.origin + ' 이 없습니다.');
+        else log('/recent(' + (why || '처음') + ') status =', r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        recentBusy = false;
+        if (!d || !d.ok) return;
+        recent = d.items || [];
+        total = (typeof d.total === 'number') ? d.total : null;
+        log('갤러리 ' + recent.length + '장');
+        paint();
+      })
+      .catch(function (e) { recentBusy = false; log('/recent 실패', e && e.message); });
+  }
+  fetchRecent();
+
+  /* 다른 탭에 다녀오면(30초 넘게) 한 번 다시 읽는다 — 그동안 올라온 그림이 보이게 */
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden && Date.now() - recentAt > 30000) fetchRecent('탭 복귀');
+  });
+
+  /* 로그인 왕복 · "결과 다시 확인하기" 복귀 파라미터 — 아래 getMemberId 콜백이 동기로 돌 수 있어 여기서 먼저 읽어 둔다 */
+  var resumeId = (location.search.match(/[?&]ai_entry=([a-f0-9]{24})/i) || [])[1];
+  var resumeClaim = (location.search.match(/[?&]ai_claim=([a-f0-9]{32})/i) || [])[1] || '';
+
+  getMemberId(function (id) {
+    if (!resumeId) applyMember(id);                    /* 비회원 → 회원 전용 안내, 회원 → 남은 횟수·적립 상태 */
+  });
+
+  /* ── 갤러리 자동 슬라이드 ──
+     3초마다 다음 카드로 부드럽게 넘기고, 끝에 닿으면 처음으로 돌아간다. 외부 라이브러리 없이 트랙의 가로 스크롤을 그대로 쓴다.
+     · 손을 대면(스와이프·클릭·화살표) 6초 쉰다 · 마우스가 올라가 있으면 쉰다(터치 기기 제외) · 팝업이 열려 있거나 탭이 숨겨지면 쉰다
+     · 화면이 갈아끼워져도(대기·결과) 그 화면의 #ai_track 을 매번 찾아 돌린다 · 카드가 한 화면에 다 들어오면 돌릴 게 없다 */
+  var SLIDE_MS = 3000, slidePausedUntil = 0, slideHover = false;
+  var canHover = false, reduceMotion = false;
+  try { canHover = !!(window.matchMedia && window.matchMedia('(hover:hover)').matches); } catch (e) {}
+  try { reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  function slideBy(dir){
+    var t = q('#ai_track'); if (!t) return;
+    var card = t.querySelector('.ai_art'); if (!card) return;
+    var step = card.offsetWidth + 12;                        /* 카드 폭 + gap */
+    var max = t.scrollWidth - t.clientWidth, cur = t.scrollLeft, next;
+    if (max <= 4) return;
+    if (dir > 0) next = (cur >= max - 4) ? 0 : Math.min(max, cur + step);
+    else next = (cur <= 4) ? max : Math.max(0, cur - step);
+    try { t.scrollTo({ left: next, behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) { t.scrollLeft = next; }
+  }
+  setInterval(function () {
+    if (document.hidden || slideHover || Date.now() < slidePausedUntil) return;
+    var lb = document.getElementById('ai_lb'); if (lb && !lb.hidden) return;
+    slideBy(1);
+  }, SLIDE_MS);
+  function pauseSlide(){ slidePausedUntil = Date.now() + 6000; }
+  root.addEventListener('pointerdown', function (e) { if (e.target.closest && e.target.closest('#ai_track, .ai_nav')) pauseSlide(); });
+  root.addEventListener('touchstart', function (e) { if (e.target.closest && e.target.closest('#ai_track')) pauseSlide(); }, { passive: true });
+  if (canHover) {
+    root.addEventListener('mouseover', function (e) { if (e.target.closest && e.target.closest('#ai_track')) slideHover = true; });
+    root.addEventListener('mouseout', function (e) {
+      if (!(e.target.closest && e.target.closest('#ai_track'))) return;
+      var to = e.relatedTarget;
+      if (!(to && to.closest && to.closest('#ai_track'))) slideHover = false;
+    });
+  }
+  root.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.ai_nav') : null; if (!b) return;
+    pauseSlide();
+    slideBy(b.classList.contains('prev') ? -1 : 1);
+  });
+
+  /* 웹에서 마우스로 잡아끌어 넘기기 — 터치는 브라우저 기본 스와이프가 한다.
+     끄는 동안은 스냅을 끄고, 놓으면 가장 가까운 카드에 부드럽게 붙인다. 끌었으면 놓을 때 나는 클릭(팝업)은 무시한다. */
+  var drag = null, suppressClickUntil = 0;
+  root.addEventListener('mousedown', function (e) {
+    var t = e.target.closest ? e.target.closest('#ai_track') : null;
+    if (!t || e.button !== 0) return;
+    drag = { t: t, x: e.clientX, left: t.scrollLeft, moved: false };
+    t.style.scrollSnapType = 'none'; t.style.scrollBehavior = 'auto'; t.classList.add('is-dragging');
+    e.preventDefault();
+  });
+  root.addEventListener('mousemove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x;
+    if (Math.abs(dx) > 5) drag.moved = true;
+    drag.t.scrollLeft = drag.left - dx;
+  });
+  function endDrag(){
+    if (!drag) return;
+    var t = drag.t, moved = drag.moved; drag = null;
+    t.classList.remove('is-dragging'); t.style.scrollBehavior = '';
+    var card = t.querySelector('.ai_art');
+    if (card) {
+      var step = card.offsetWidth + 12, idx = Math.round(t.scrollLeft / step);
+      try { t.scrollTo({ left: idx * step, behavior: 'smooth' }); } catch (e2) { t.scrollLeft = idx * step; }
+    }
+    setTimeout(function () { t.style.scrollSnapType = ''; }, 450);
+    if (moved) { pauseSlide(); suppressClickUntil = Date.now() + 300; }
+  }
+  window.addEventListener('mouseup', endDrag);
+  root.addEventListener('click', function (e) {
+    if (Date.now() < suppressClickUntil && e.target.closest && e.target.closest('#ai_track')) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+
+  /* 로그인 왕복 · "결과 다시 확인하기" 복귀 경로. 응모 id 로 같은 잡을 다시 폴링해 결과 화면까지 간다.
+     "다시 만들기" 링크는 파라미터 없는 경로로 가므로 여기로 되돌아오는 루프는 없다. (resumeId 는 위에서 읽었다) */
+  if (resumeId) {
+    log('응모 복귀 · entryId =', resumeId, '· claim =', resumeClaim ? '있음' : '없음');
+    clearInterval(phTimer);
+    renderWaiting(resumeId, resumeId, resumeClaim);
+  }
+
+})();
+</script>
+<script>
+;(function () {
+  /* 카드 → 팝업. 화면이 갈아끼워져도 살아 있도록 루트에 위임한다. */
+  var root = document.getElementById('ai_root');
+  if (!root || root.dataset.lbBound) return;
+  root.dataset.lbBound = '1';
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+  var lastFocus = null;
+  function open(img, cap, meta){
+    var lb = document.getElementById('ai_lb');
+    if (!lb) {
+      lb = document.createElement('div'); lb.id = 'ai_lb'; lb.className = 'ai_lb'; lb.setAttribute('role', 'dialog'); lb.setAttribute('aria-modal', 'true'); lb.setAttribute('aria-label', '그림 크게 보기');
+      root.appendChild(lb);
+      lb.addEventListener('click', function (e) { if (e.target === lb || e.target.classList.contains('ai_lb__x')) close(); });
+    }
+    lb.innerHTML =
+      '<div class="ai_lb__box">' +
+        '<button type="button" class="ai_lb__x" aria-label="닫기">&times;</button>' +
+        '<img class="ai_lb__img" src="' + esc(img) + '" alt="">' +
+        (cap ? '<p class="ai_lb__cap">&ldquo;' + esc(cap) + '&rdquo;</p>' : '') +
+        (meta ? '<p class="ai_lb__meta">' + esc(meta) + '</p>' : '') +
+        '<div class="ai_lb__acts"><a href="' + esc(img) + '" target="_blank" rel="noopener" download>그림 저장하기</a></div>' +
+      '</div>';
+    lb.hidden = false;
+    lastFocus = document.activeElement;
+    try { lb.querySelector('.ai_lb__x').focus(); } catch (e) {}
+    document.documentElement.style.overflow = 'hidden';
+  }
+  function close(){
+    var lb = document.getElementById('ai_lb');
+    if (lb) lb.hidden = true;
+    var mine = document.getElementById('ai_mine');
+    document.documentElement.style.overflow = (mine && !mine.hidden) ? 'hidden' : '';   /* 보관함 위에서 열렸으면 잠금 유지 */
+    try { if (lastFocus && lastFocus.focus) lastFocus.focus(); } catch (e) {}
+  }
+  root.addEventListener('click', function (e) {
+    /* 갤러리 카드 · 보관함 썸네일 둘 다 같은 팝업을 쓴다 */
+    var card = e.target.closest ? e.target.closest('.ai_art[data-lb-img], a.ai_art[href], .ai_mine__thumb[data-lb-img]') : null;
+    if (!card) return;
+    var img = card.getAttribute('data-lb-img') || card.getAttribute('href');
+    if (!img) return;
+    e.preventDefault();
+    var row = card.closest ? card.closest('.ai_mine__row') : null;
+    var c = row ? row.querySelector('.ai_mine__cap') : card.querySelector('.c');
+    var m = row ? row.querySelector('.ai_mine__meta') : card.querySelector('.m');
+    open(img, card.getAttribute('data-cap') || (c ? c.textContent : ''), m ? m.textContent : '');   /* 팝업엔 줄이지 않은 전체 문장 */
+  });
+  root.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') close();
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-lb-img')
+        && e.target.classList && (e.target.classList.contains('ai_art') || e.target.classList.contains('ai_mine__thumb'))) { e.preventDefault(); e.target.click(); }
+  });
+})();
+</script>
+</div>
