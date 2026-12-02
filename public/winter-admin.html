@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>윈터페스타 뽑기 관리</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 내부 운영 도구 — 보기 전용. 흰 바탕 · 프리텐다드 · 요기보 파랑(#3FA6D3) */
+:root{
+  --font:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --ink:#1A1A1A; --ink-2:#444; --ink-3:#717171; --line:#E4E7EA; --line-2:#CBD1D7; --soft:#F5F7F9;
+  --blue:#3FA6D3; --blue-ink:#17749F; --blue-050:#EAF5FB;
+  --ok:#1E7F4F; --ok-050:#E6F4EC; --warn:#8A5A00; --warn-050:#FFF4DE; --bad:#B42318; --bad-050:#FDECEA;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px 80px}
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line)}
+.top .in{max-width:1240px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.sp{flex:1}
+.key{display:flex;gap:6px;align-items:center}
+.key input{width:200px;max-width:48vw}
+.key input,.search,.sel{height:36px;padding:0 12px;border:1px solid var(--line-2);border-radius:8px;background:#fff;outline:none}
+.key input:focus,.search:focus,.sel:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(63,166,211,.2)}
+.search{width:190px;max-width:100%}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line-2);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.btn.pri:hover{background:#3093C0}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.btn:focus-visible,.tab:focus-visible,.link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.status{font-size:13px;color:var(--ink-3)}
+.status.err{color:var(--bad);font-weight:600}
+
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:0;margin-top:20px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tile{padding:14px 16px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:1000px){.tiles{grid-template-columns:repeat(6,1fr)}}
+.tile .l{font-size:12px;font-weight:600;color:var(--ink-3)}
+.tile .v{margin-top:2px;font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:13px;font-weight:600;color:var(--ink-3);margin-left:5px;letter-spacing:0}
+.tile.main{background:var(--blue-050)} .tile.main .v{color:var(--blue-ink)}
+.tile.bad .v{color:var(--bad)}
+
+section{margin-top:36px}
+.sec-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.note{margin:8px 0 0;font-size:13px;color:var(--ink-3)}
+.note b{color:var(--ink-2);font-weight:600}
+
+.tbl{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:680px}
+th,td{padding:10px 14px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;font-weight:600;color:var(--ink-3);background:var(--soft);white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td .sub{display:block;font-size:12px;color:var(--ink-3)}
+td.id{font-weight:600;word-break:break-all;min-width:110px}
+td .why{white-space:normal;max-width:220px;color:var(--bad)}
+td.t{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+tfoot td{font-weight:700;background:var(--soft);border-bottom:0}
+tbody tr.pick td{background:var(--blue-050)}
+.link{color:var(--blue-ink);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.dim{color:#A3A9AF}
+.pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:600;background:var(--soft);color:var(--ink-2);white-space:nowrap}
+.pill.ok{background:var(--ok-050);color:var(--ok)} .pill.warn{background:var(--warn-050);color:var(--warn)}
+.pill.bad{background:var(--bad-050);color:var(--bad)} .pill.blue{background:var(--blue-050);color:var(--blue-ink)}
+
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tab{height:36px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink-3);border:1px solid transparent}
+.tab:hover{background:var(--soft)}
+.tab[aria-selected="true"]{border-color:var(--blue);color:var(--blue-ink);background:var(--blue-050)}
+.empty{padding:32px;text-align:center;color:var(--ink-3)}
+.more{margin:14px auto 0;display:flex;width:100%;max-width:280px}
+.locked{padding:80px 20px;text-align:center;color:var(--ink-3)}
+.locked .t{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:6px}
+@media(max-width:640px){#couponTbl{min-width:0;word-break:keep-all}#couponTbl th:nth-child(2),#couponTbl td:nth-child(2):not([colspan]){display:none}#couponTbl th,#couponTbl td{padding:10px 8px}#couponTbl td .sub{display:none}#couponTbl td.n .dim{display:block}#couponTbl th{white-space:normal;vertical-align:bottom}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="in">
+  <h1>윈터페스타 뽑기 관리</h1>
+  <span class="status" id="status" role="status"></span>
+  <span class="sp"></span>
+  <form class="key" id="keyform" autocomplete="off">
+    <input type="password" id="key" placeholder="관리 키" aria-label="관리 키">
+    <button type="submit" class="btn pri" id="connect">열기</button>
+    <button type="button" class="btn" id="reload" hidden>새로고침</button>
+    <button type="button" class="btn" id="logout" hidden>닫기</button>
+  </form>
+</div></div>
+
+<div class="wrap">
+  <div class="locked" id="locked">
+    <div class="t">관리 키를 넣으면 열립니다</div>
+    추석 AI 사진관 관리 화면에서 쓰던 키와 같습니다.
+  </div>
+
+  <div id="app" hidden>
+    <div class="tiles" id="tiles"></div>
+
+    <section>
+      <div class="sec-h">
+        <h2>쿠폰별로 몇 명이 받았나</h2>
+        <span class="sp"></span>
+        <span class="status" id="c24status"></span>
+        <button class="btn" id="c24load">카페24 사용 현황 불러오기</button>
+      </div>
+      <div class="tbl"><table id="couponTbl">
+        <thead><tr><th>쿠폰</th><th>받는 사람</th><th class="n">뽑은 회원</th><th class="n">받은 회원</th><th class="n">카페24 발급</th><th class="n">실제 사용</th></tr></thead>
+        <tbody id="coupons"></tbody><tfoot id="couponsFoot"></tfoot>
+      </table></div>
+      <p class="note"><b>받은 회원</b>은 이벤트 페이지의 기록이고, <b>카페24 발급·실제 사용</b>은 카페24에 남은 기록입니다. 숫자가 다르면 카페24가 맞습니다. 숫자를 누르면 그 명단이 아래에 나옵니다.</p>
+    </section>
+
+    <section>
+      <div class="sec-h"><h2 id="listTitle">누가 어떤 쿠폰을 받았나</h2><span class="pill blue" id="listCount"></span><span class="sp"></span>
+        <button class="btn" id="back" hidden>뽑기 명단으로</button>
+        <button class="btn" id="excel">엑셀로 받기</button>
+      </div>
+      <div class="bar">
+        <div class="tabs" role="tablist" id="tabs">
+          <button class="tab" role="tab" data-view="issued" aria-selected="true">쿠폰 받음</button>
+          <button class="tab" role="tab" data-view="waiting" aria-selected="false">뽑고 못 받음</button>
+          <button class="tab" role="tab" data-view="shared" aria-selected="false">카카오톡 공유</button>
+          <button class="tab" role="tab" data-view="point" aria-selected="false">적립금 받음</button>
+          <button class="tab" role="tab" data-view="problem" aria-selected="false">적립금 확인 필요</button>
+          <button class="tab" role="tab" data-view="all" aria-selected="false">전체</button>
+          <button class="tab" role="tab" data-view="test" aria-selected="false">테스트 계정</button>
+        </div>
+        <label class="status" id="usedOnlyBox" hidden><input type="checkbox" id="usedOnly"> 사용한 사람만</label>
+        <span class="sp"></span>
+        <select class="sel" id="coupon" aria-label="쿠폰"></select>
+        <input class="search" id="q" placeholder="아이디 찾기" aria-label="아이디 찾기">
+      </div>
+      <div class="tbl"><table><thead id="listHead"></thead><tbody id="list"></tbody></table><div class="empty" id="empty" hidden></div></div>
+      <button class="btn more" id="more" hidden>더 보기</button>
+    </section>
+
+    <section>
+      <div class="sec-h"><h2>날짜별</h2></div>
+      <div class="tbl"><table>
+        <thead><tr><th>날짜</th><th class="n">뽑은 회원</th><th class="n">쿠폰 받은 회원</th><th class="n">카카오톡 공유</th><th class="n">적립금 받은 회원</th></tr></thead>
+        <tbody id="days"></tbody>
+      </table><div class="empty" id="daysEmpty" hidden>아직 참여한 회원이 없습니다.</div></div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var BASE = '/api/winter-draw/admin';
+  var KEY_STORE = 'winter_admin_key';
+  var PAGE = 50;
+  var $ = function (s) { return document.querySelector(s); };
+  var $$ = function (s) { return Array.prototype.slice.call(document.querySelectorAll(s)); };
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]; }); }
+  function num(n) { return n == null ? '<span class="dim">-</span>' : Number(n).toLocaleString('ko-KR'); }
+  var key = '';
+  try { key = sessionStorage.getItem(KEY_STORE) || ''; } catch (e) {}
+
+  var src = { type: 'draw', key: '' };            // draw = 뽑기 기록 · cafe24 = 카페24 발급 명단
+  var view = 'issued', coupon = '', q = '', items = [], total = 0, hasMore = false, seq = 0, pollT = null, stats = null;
+
+  function setStatus(msg, bad) { var el = $('#status'); el.textContent = msg || ''; el.className = 'status' + (bad ? ' err' : ''); }
+  function call(path, opts) {
+    return fetch(BASE + path, { method: (opts && opts.method) || 'GET', headers: { 'x-winter-admin-key': key }, cache: 'no-store' });
+  }
+  function api(path, opts) {
+    return call(path, opts).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.status === 401 || (r.status === 403 && d.notConfigured)) {
+          key = ''; try { sessionStorage.removeItem(KEY_STORE); } catch (e) {}
+          lock(d.message || '관리 키가 맞지 않습니다.');
+          var a = new Error('auth'); a.auth = true; throw a;
+        }
+        if (!r.ok || d.ok === false) throw new Error(d.message || ('불러오지 못했습니다 (' + r.status + ')'));
+        return d;
+      });
+    });
+  }
+  function fail(e) { if (e && e.auth) return; setStatus((e && e.message) || '불러오지 못했습니다.', true); }
+  function kst(v) {                       // 서버 시각(UTC) · 카페24 시각(+09:00) 모두 한국 시각으로
+    if (!v) return '';
+    var d = new Date(v); if (isNaN(d)) return esc(v);
+    return d.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).replace(/\.\s?/, '/').replace(/\.\s?/, ' ');
+  }
+
+  function lock(msg) {
+    clearTimeout(pollT);
+    $('#app').hidden = true; $('#locked').hidden = false; $('#logout').hidden = true; $('#reload').hidden = true;
+    $('#key').hidden = false; $('#connect').hidden = false; setStatus(msg || '', !!msg);
+  }
+  function unlock() {
+    $('#app').hidden = false; $('#locked').hidden = true; $('#logout').hidden = false; $('#reload').hidden = false;
+    $('#key').hidden = true; $('#connect').hidden = true; setStatus('');
+    loadList(true);
+  }
+  function enter() { return loadStats().then(function () { try { sessionStorage.setItem(KEY_STORE, key); } catch (e) {} unlock(); }); }
+
+  $('#keyform').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var k = $('#key').value.trim(); if (!k) return;
+    if (/[^\x21-\x7E]/.test(k)) { setStatus('관리 키는 영문·숫자·기호만 됩니다.', true); return; }
+    key = k; enter().then(function () { $('#key').value = ''; }).catch(fail);
+  });
+  $('#logout').addEventListener('click', function () { key = ''; try { sessionStorage.removeItem(KEY_STORE); } catch (e) {} lock(''); });
+  $('#reload').addEventListener('click', function () { loadStats().catch(fail); loadList(true); });
+
+  /* ── 요약 ── */
+  function tile(l, v, small, cls) { return '<div class="tile ' + (cls || '') + '"><div class="l">' + l + '</div><div class="v">' + num(v) + (small ? '<small>' + small + '</small>' : '') + '</div></div>'; }
+  function loadStats() {
+    return api('/stats').then(function (d) {
+      stats = d;
+      var t = d.totals;
+      $('#tiles').innerHTML =
+        tile('뽑기에 참여한 회원', t.participants) +
+        tile('쿠폰 받은 회원', t.issued, '', 'main') +
+        tile('뽑고 못 받은 회원', t.waiting) +
+        tile('카카오톡 공유', t.shared) +
+        tile('적립금 받은 회원', t.pointMembers, t.pointTotal ? t.pointTotal.toLocaleString('ko-KR') + '원' : '') +
+        tile('적립금 확인 필요', t.problem, '', t.problem ? 'bad' : '');
+      paintCoupons(d); paintDays(d.days); paintSelect(d.coupons);
+      var busy = d.loadingAll || d.coupons.some(function (c) { return c.cafe24.loading; });
+      $('#c24load').disabled = busy;
+      $('#c24load').textContent = d.coupons.some(function (c) { return c.cafe24.loaded; }) ? '카페24 다시 불러오기' : '카페24 사용 현황 불러오기';
+      var err = d.coupons.filter(function (c) { return c.cafe24.error; })[0];
+      var done = d.coupons.filter(function (c) { return c.cafe24.loaded; }).length;
+      var at = Math.max.apply(null, d.coupons.map(function (c) { return c.cafe24.at || 0; }));
+      $('#c24status').className = 'status' + (err ? ' err' : '');
+      $('#c24status').textContent = busy ? '카페24에서 불러오는 중… ' + done + '/' + d.coupons.length : err ? err.cafe24.error : at ? kst(at) + ' 기준' : '';
+      clearTimeout(pollT);
+      if (busy) pollT = setTimeout(function () { loadStats().then(function () { if (!stats.loadingAll) loadList(true); }).catch(fail); }, 1500);
+    });
+  }
+  function paintCoupons(d) {
+    var sum = { drawn: 0, issued: 0, c: 0, u: 0 }, loaded = false;
+    $('#coupons').innerHTML = d.coupons.map(function (c) {
+      var s = c.cafe24;
+      sum.drawn += c.drawn || 0; sum.issued += c.issued || 0;
+      if (s.loaded && c.key !== 'ship') { loaded = true; sum.c += s.issued; sum.u += s.used; }
+      var c24 = s.loaded ? '<button class="link" data-c24="' + esc(c.key) + '">' + num(s.issued) + (s.truncated ? '+' : '') + '</button>'
+        : s.loading ? '<span class="dim">' + (s.progress || 0) + '…</span>'
+        : c.key === 'ship' ? '<button class="link" data-c24="ship">불러오기</button>' : num(null);
+      var pct = s.loaded && s.issued ? ' <span class="dim">' + Math.round(s.used / s.issued * 100) + '%</span>' : '';
+      return '<tr class="' + ((src.type === 'cafe24' ? src.key : coupon) === c.key ? 'pick' : '') + '"><td><b>' + esc(c.label) + '</b><span class="sub">' + esc(c.couponNo || '') + '</span></td><td class="sub">' + esc(c.target) + '</td>' +
+        '<td class="n">' + num(c.drawn) + '</td>' +
+        '<td class="n">' + (c.issued ? '<button class="link" data-draw="' + esc(c.key) + '">' + num(c.issued) + '</button>' : num(c.issued)) + '</td>' +
+        '<td class="n">' + c24 + '</td><td class="n">' + (s.loaded ? num(s.used) + pct : num(null)) + '</td></tr>';
+    }).join('');
+    $('#couponsFoot').innerHTML = '<tr><td>합계 (무료배송 빼고)</td><td></td><td class="n">' + num(sum.drawn) + '</td><td class="n">' + num(sum.issued) + '</td><td class="n">' + num(loaded ? sum.c : null) + '</td><td class="n">' + num(loaded ? sum.u : null) + '</td></tr>';
+  }
+  function paintDays(days) {
+    $('#daysEmpty').hidden = !!days.length;
+    $('#days').innerHTML = days.map(function (d) { return '<tr><td class="t">' + esc(d.day) + '</td><td class="n">' + num(d.drawn) + '</td><td class="n">' + num(d.issued) + '</td><td class="n">' + num(d.shared) + '</td><td class="n">' + num(d.point) + '</td></tr>'; }).join('');
+  }
+  function paintSelect(cs) {
+    var el = $('#coupon'); if (el.options.length) return;
+    el.innerHTML = '<option value="">모든 뽑기 쿠폰</option>' + cs.filter(function (c) { return c.key !== 'ship'; }).map(function (c) { return '<option value="' + esc(c.key) + '">' + esc(c.label) + '</option>'; }).join('') + '<option value="ship">무료배송 쿠폰</option>';
+  }
+  $('#coupons').addEventListener('click', function (e) {
+    var a = e.target.closest('[data-c24]'), b = e.target.closest('[data-draw]');
+    if (a) openCafe24(a.getAttribute('data-c24'));
+    else if (b) { src = { type: 'draw', key: '' }; view = 'issued'; coupon = b.getAttribute('data-draw'); loadList(true); }
+    else return;
+    $('#listTitle').scrollIntoView({ block: 'start' }); window.scrollBy(0, -80);
+  });
+  $('#c24load').addEventListener('click', function () {
+    $('#c24load').disabled = true; $('#c24status').textContent = '카페24에서 불러오는 중…';
+    api('/cafe24/load', { method: 'POST' }).then(loadStats).catch(fail);
+  });
+
+  /* ── 명단 ── */
+  function openCafe24(k) { src = { type: 'cafe24', key: k }; loadList(true); }
+  function query(off) {
+    var p = new URLSearchParams();
+    if (src.type === 'cafe24') { p.set('key', src.key); if ($('#usedOnly').checked) p.set('used', '1'); }
+    else { p.set('view', view); if (coupon) p.set('coupon', coupon); }
+    if (q) p.set('q', q);
+    p.set('offset', off); p.set('limit', PAGE);
+    return (src.type === 'cafe24' ? '/cafe24?' : '/entries?') + p.toString();
+  }
+  function used(c) {
+    if (!c) return '<span class="dim">-</span>';
+    if (c.missing) return '<span class="pill warn" title="카페24 발급내역에서 이 아이디를 찾지 못했습니다">카페24에 없음</span>';
+    return c.used ? '<span class="pill ok">사용</span><span class="sub">' + kst(c.usedAt) + (c.orderId ? ' · ' + esc(c.orderId) : '') + '</span>' : '<span class="dim">안 씀</span>';
+  }
+  function point(r) {
+    if (r.point === 'done') return '<span class="pill ok">' + Number(r.pointAmount).toLocaleString('ko-KR') + '원</span><span class="sub">' + kst(r.pointAt) + '</span>';
+    if (r.point === 'problem') return '<span class="pill bad">확인 필요</span><span class="sub">' + kst(r.pointAt) + '</span>';
+    if (r.point === 'working') return '<span class="pill">지급 중</span>';
+    return '<span class="dim">-</span>';
+  }
+  function drawRow(r) {
+    return '<tr><td class="id">' + esc(r.memberId) + '</td>' +
+      '<td>' + (r.coupon ? '<b>' + esc(r.coupon) + '</b>' : '<span class="dim">아직 안 뽑음</span>') + '</td>' +
+      '<td>' + esc(r.reason) + (r.reasonDetail ? '<span class="sub">' + esc(r.reasonDetail) + '</span>' : '') + (r.buyerUnknown ? '<span class="sub">구매 목록을 만드는 중에 뽑음</span>' : '') + '</td>' +
+      '<td class="t">' + (r.issuedAt ? kst(r.issuedAt) : r.drawnAt ? '<span class="pill warn">못 받음</span><span class="sub">뽑음 ' + kst(r.drawnAt) + '</span>' + (r.failMsg ? '<span class="sub why">' + esc(r.failMsg) + '</span>' : '') : '<span class="dim">-</span>') + '</td>' +
+      '<td>' + used(r.cafe24) + '</td>' +
+      '<td class="t">' + (r.sharedAt ? kst(r.sharedAt) : '<span class="dim">-</span>') + '</td>' +
+      '<td>' + point(r) + '</td></tr>';
+  }
+  function c24Row(r) {
+    return '<tr><td class="id">' + (esc(r.memberId) || '<span class="dim">(아이디 없음)</span>') + '</td><td class="t">' + kst(r.issuedAt) + '</td><td>' + (r.used ? '<span class="pill ok">사용</span>' : '<span class="dim">안 씀</span>') + '</td><td class="t">' + kst(r.usedAt) + '</td><td class="t">' + esc(r.orderId || '') + '</td></tr>';
+  }
+  var EMPTY = { issued: '아직 쿠폰을 받은 회원이 없습니다.', waiting: '뽑고 못 받은 회원이 없습니다.', shared: '아직 공유한 회원이 없습니다.', point: '아직 적립금을 받은 회원이 없습니다.', problem: '확인할 것이 없습니다. 적립금은 모두 정상으로 들어갔습니다.', all: '아직 참여한 회원이 없습니다.', test: '테스트 계정 기록이 없습니다.' };
+  function paint(d) {
+    var c24 = src.type === 'cafe24';
+    $('#tabs').hidden = c24; $('#back').hidden = !c24; $('#usedOnlyBox').hidden = !c24;
+    $('#coupon').value = c24 ? (src.key === 'ship' ? 'ship' : src.key) : coupon;
+    $('#listTitle').textContent = c24 ? '카페24 발급 명단 · ' + (d.label || '') : '누가 어떤 쿠폰을 받았나';
+    $('#listCount').textContent = total.toLocaleString('ko-KR') + (c24 ? '장' : '명');
+    $$('#tabs .tab').forEach(function (b) { b.setAttribute('aria-selected', b.getAttribute('data-view') === view ? 'true' : 'false'); });
+    $('#listHead').innerHTML = c24
+      ? '<tr><th>아이디</th><th>받은 시각</th><th>사용</th><th>사용 시각</th><th>주문번호</th></tr>'
+      : '<tr><th>아이디</th><th>1회차 쿠폰</th><th>나온 이유</th><th>받은 시각</th><th>실제 사용</th><th>카카오톡 공유</th><th>2회차 적립금</th></tr>';
+    $('#list').innerHTML = items.map(c24 ? c24Row : drawRow).join('');
+    var none = !items.length;
+    $('#empty').hidden = !none;
+    $('#empty').textContent = !none ? '' : c24
+      ? (d.loading ? '카페24에서 불러오는 중… ' + (d.progress || 0) + '장' : d.error ? d.error : q ? '찾는 아이디가 없습니다.' : $('#usedOnly').checked ? '아직 사용한 사람이 없습니다.' : '아직 발급된 쿠폰이 없습니다.')
+      : q ? '찾는 아이디가 없습니다.' : coupon ? '이 쿠폰에 해당하는 회원이 없습니다.' : EMPTY[view];
+    $('#more').hidden = !hasMore; $('#more').disabled = false;
+    $('#excel').disabled = none;
+    if (stats) paintCoupons(stats);
+  }
+  var listT = null;
+  function loadList(reset) {
+    clearTimeout(listT);
+    if (reset) { items = []; hasMore = false; }
+    var my = ++seq;
+    return api(query(items.length)).then(function (d) {
+      if (my !== seq) return;
+      items = items.concat(d.items || []); total = d.total || 0; hasMore = !!d.hasMore; paint(d);
+      if (src.type === 'cafe24') {
+        if (d.loading) listT = setTimeout(function () { loadList(true); }, 1500);
+        else if (reset && stats && !stats.loadingAll) { var c = stats.coupons.filter(function (x) { return x.key === src.key; })[0]; if (c && c.cafe24.at !== d.at) loadStats().catch(fail); }
+      }
+    }).catch(function (e) { if (my === seq) fail(e); });
+  }
+  $$('#tabs .tab').forEach(function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-view'); loadList(true); }); });
+  $('#coupon').addEventListener('change', function () {
+    var v = this.value;
+    if (v === 'ship') { openCafe24('ship'); return; }
+    if (src.type === 'cafe24' && v) { openCafe24(v); return; }
+    src = { type: 'draw', key: '' }; coupon = v; loadList(true);
+  });
+  $('#back').addEventListener('click', function () { src = { type: 'draw', key: '' }; coupon = ''; $('#usedOnly').checked = false; loadList(true); });
+  $('#usedOnly').addEventListener('change', function () { loadList(true); });
+  $('#more').addEventListener('click', function () { this.disabled = true; loadList(false); });
+  var qT = null;
+  $('#q').addEventListener('input', function () { clearTimeout(qT); qT = setTimeout(function () { q = $('#q').value.trim(); loadList(true); }, 300); });
+
+  /* ── 엑셀 ── 키를 주소에 남기지 않으려고 헤더로 받아 파일로 저장 */
+  $('#excel').addEventListener('click', function () {
+    var btn = this, p = new URLSearchParams();
+    if (src.type === 'cafe24') { p.set('cafe24', src.key); if ($('#usedOnly').checked) p.set('used', '1'); }
+    else { p.set('view', view); if (coupon) p.set('coupon', coupon); }
+    if (q) p.set('q', q);
+    btn.disabled = true;
+    call('/excel?' + p.toString()).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.message || '엑셀을 받지 못했습니다.'); });
+      var m = /filename\*=UTF-8''([^;]+)/.exec(r.headers.get('Content-Disposition') || '');
+      return r.blob().then(function (b) {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = m ? decodeURIComponent(m[1]) : '윈터뽑기.xlsx';
+        document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      });
+    }).catch(fail).then(function () { btn.disabled = false; });
+  });
+
+  if (key) enter().catch(fail); else lock('');
+})();
+</script>
+</body>
+</html>

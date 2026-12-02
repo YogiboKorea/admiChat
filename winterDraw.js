@@ -58,6 +58,7 @@ const PRICE_TIERS = [
   { min: 50000,  key: 't5000' },    // 5만 ~ 15만원
   { min: 0,      key: 't2000' },    // 5만원 아래
 ];
+const SHIP_COUPON_NO = '6086912904100001381';   // BENEFIT 02 무료배송 쿠폰 (페이지의 shipCouponNo 와 같은 번호)
 const CARE_CATEGORIES = [530, 560, 531, 228];   // 케어 > 커버 · 커버 · 비즈(충전재) · 커버 & 비즈(충전재)
 
 // ── 1회차 ①: 최근 3개월 빈백(소파)·바디필로우 구매 ──
@@ -339,7 +340,8 @@ function mount(app, deps) {
   app.get('/api/winter-draw/status', allowRead, async (req, res) => {
     try {
       const memberId = normId(req.query.memberId);
-      const doc = memberId ? await col().findOne({ memberId }) : null;
+      let doc = memberId ? await col().findOne({ memberId }) : null;
+      if (doc && doc.first && doc.first.issuedAt && !doc.first.issuedBy) doc = await recheckOld(doc);
       return res.json({ ok: true, ...view(doc) });
     } catch (err) {
       console.error('[윈터뽑기] 상태 조회 오류:', err.message);
@@ -374,7 +376,14 @@ function mount(app, deps) {
       if (test) await col().updateOne({ memberId }, { $unset: { first: '', shared: '' } });
 
       const had = await col().findOne({ memberId });
-      if (had && had.first) return res.json({ ok: true, already: true, ...view(had) });   // 같은 쿠폰 다시 받기
+      if (had && had.first) {                              // 같은 쿠폰 다시 받기
+        // 쿠폰함에는 들어갔는데 기록만 못 했을 수 있다 — 그러면 또 내려받지 않게 여기서 '받음'으로 적는다
+        if (!had.first.issuedAt && await couponIssued(had.first, memberId, 1) === true) {
+          await markIssued(memberId, '', 'cafe24');
+          return res.json({ ok: true, already: true, ...view(await col().findOne({ memberId })) });
+        }
+        return res.json({ ok: true, already: true, ...view(had) });
+      }
 
       const nos = [].concat(body.productNos || []).map(String).filter(s => /^\d{1,9}$/.test(s)).slice(0, 5);
       const d = await decide(memberId, nos);
@@ -399,21 +408,75 @@ function mount(app, deps) {
     }
   });
 
+  // ── 쿠폰이 정말 쿠폰함에 들어갔나 — 카페24 발급내역에서 회원을 찾는다. true / false, 못 물어봤으면 null ──
+  // (2026-12-02: 발급 전인 쿠폰인데 페이지가 '받음'으로 적은 일이 있었다)
+  async function couponIssued(coupon, memberId, tries = 3) {
+    const no = (COUPONS[coupon.key] || {}).couponNo || coupon.couponNo;
+    const sinceDay = coupon.at ? kstDay(new Date(coupon.at)) : '';
+    for (let i = 0; i < tries; i++) {
+      if (i) await sleep(900);
+      try {
+        // 이 조회는 카페24가 답을 잠깐 기억해 두므로 limit 을 바꿔 가며 새로 묻는다
+        const d = await apiRequest('GET', `https://${mallId}.cafe24api.com/api/v2/admin/coupons/${no}/issues`, {},
+          { shop_no: 1, member_id: memberId, limit: 20 + Math.floor(Math.random() * 80) }, { timeout: 8000 });
+        if (!d || !Array.isArray(d.issues)) return null;
+        if (d.issues.some(x => normId(x.member_id) === memberId && String(x.issued_date || '').slice(0, 10) >= sinceDay)) return true;
+      } catch (e) {
+        const code = e && e.response && e.response.status;
+        if (code === 404) return false;                // 카페24에 없는 쿠폰
+        console.error('[윈터뽑기] 쿠폰 발급 확인 실패:', no, code || '', e.message);
+        return null;
+      }
+    }
+    return false;
+  }
+  function markIssued(memberId, msg, by) {
+    return col().updateOne({ memberId, first: { $exists: true }, 'first.issuedAt': { $exists: false } },
+      { $set: { 'first.issuedAt': new Date(), 'first.issueMsg': String(msg || '').slice(0, 120), 'first.issuedBy': by } });
+  }
+
+  // 확인 없이 '받음'으로 적힌 예전 기록(issuedBy 없음) — 카페24에 정말 없으면 '받음'을 지워 다시 받을 수 있게 한다
+  async function recheckOld(doc) {
+    const got = await couponIssued(doc.first, doc.memberId, 1);
+    if (got === null) return doc;
+    const old = { memberId: doc.memberId, 'first.issuedAt': { $exists: true }, 'first.issuedBy': { $exists: false } };
+    await col().updateOne(old, got ? { $set: { 'first.issuedBy': 'cafe24' } }
+      : { $set: { 'first.failMsg': doc.first.issueMsg || '', 'first.failAt': new Date() }, $unset: { 'first.issuedAt': '', 'first.issueMsg': '' } });
+    return col().findOne({ memberId: doc.memberId });
+  }
+
   // ── 1회차: 쿠폰이 쿠폰함에 들어갔다고 페이지가 알림 ──
+  // sure = 카페24가 '발급되었습니다'처럼 분명히 답함. 아니면 발급내역에 있을 때만 '받음'으로 적는다
   app.post('/api/winter-draw/first/issued', allowWrite, async (req, res) => {
     const body = req.body || {};
     const memberId = normId(body.memberId);
     if (!memberId) return res.status(401).json({ ok: false, needLogin: true });
     try {
-      await col().updateOne({ memberId, first: { $exists: true }, 'first.issuedAt': { $exists: false } },
-        { $set: { 'first.issuedAt': new Date(), 'first.issueMsg': String(body.msg || '').slice(0, 120) } });
-      const doc = await col().findOne({ memberId });
+      let doc = await col().findOne({ memberId });
       if (!doc || !doc.first) return res.status(400).json({ ok: false, message: '먼저 뽑기를 해주세요.' });
+      if (!doc.first.issuedAt) {
+        const got = body.sure === true ? true : await couponIssued(doc.first, memberId);
+        if (got !== true) {
+          await col().updateOne({ memberId, 'first.issuedAt': { $exists: false } },      // 왜 못 받았는지 — 관리 화면에서 본다
+            { $set: { 'first.failMsg': String(body.msg || '').slice(0, 200), 'first.failAt': new Date() } });
+          console.log(`[윈터뽑기] 쿠폰 미발급: ${memberId} ${doc.first.key} (${got === false ? '발급내역에 없음' : '확인 못 함'}) 카페24 답: ${String(body.msg || '').slice(0, 120) || '-'}`);
+          return res.json({ ok: false, notIssued: got === false, unknown: got === null, ...view(doc) });
+        }
+        await markIssued(memberId, body.msg, body.sure === true ? 'page' : 'cafe24');
+        doc = await col().findOne({ memberId });
+      }
       return res.json({ ok: true, ...view(doc) });
     } catch (err) {
       console.error('[윈터뽑기] 발급 기록 오류:', err.message);
       return res.status(500).json({ ok: false });
     }
+  });
+
+  // ── BENEFIT 02 무료배송 쿠폰: 카페24 답이 분명하지 않을 때 쿠폰함에 들어갔는지 확인 (기록은 남기지 않음) ──
+  app.post('/api/winter-draw/ship/issued', allowWrite, async (req, res) => {
+    const memberId = normId((req.body || {}).memberId);
+    if (!memberId) return res.status(401).json({ ok: false, needLogin: true });
+    return res.json({ ok: true, issued: await couponIssued({ couponNo: SHIP_COUPON_NO }, memberId) });
   });
 
   // ── 카카오톡 공유 → 2회차 기회 (최초 1번만) ──
@@ -498,6 +561,13 @@ function mount(app, deps) {
       return res.status(500).json({ ok: false, message: '잠시 후 다시 시도해주세요.' });
     }
   });
+
+  // ── 관리 화면 (/winter-admin.html) ── 파일이 빠져 있어도 이벤트는 그대로 돌게 따로 감싼다
+  try {
+    require('./winterDrawAdmin').mountAdmin(app, { col, apiRequest, mallId, COUPONS, TEST_IDS, withRetry, kstDay, normId });
+  } catch (e) {
+    console.error('[윈터뽑기] 관리 화면을 열지 못했어요 (이벤트는 정상):', e.message);
+  }
 
   // 서버가 뜬 뒤 조금 있다가 목록 만들기 시작 — 시작 직후 다른 초기화와 겹치지 않게
   setTimeout(careLoop, 15 * 1000);
