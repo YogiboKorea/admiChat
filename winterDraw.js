@@ -2,11 +2,11 @@
 // 「윈터페스타 쇼핑지원금 뽑기」 이벤트 모듈  (2026.12.04 ~ 12.27)
 //   페이지: 카페24 윈터페스타 index.html (뽑기 섹션)  ·  시안: public/yogibo/12.html + recentCoupon.js
 //
-//  1회차 — 로그인 회원당 1번. 어떤 쿠폰인지는 서버가 정한다 (위에서부터 먼저 맞는 것 하나):
-//     ① 요기보 구매 이력이 있는 회원            → 커버/리필 비즈 30% 쿠폰
-//     ② 가장 최근 본 상품이 커버·비즈(충전재)     → 커버/리필 비즈 30% 쿠폰
-//     ③ 가장 최근 본 상품의 판매가 구간           → 2천 / 5천 / 1만 / 1.2만 / 2.5만원 쿠폰
-//     ④ 최근 본 상품도 구매 이력도 없음           → ③의 5종 중 랜덤 (같은 확률)
+//  1회차 — 로그인 회원당 1번. 어떤 쿠폰인지는 서버가 정한다 (위에서부터 먼저 맞는 것 하나 · 2026-12-02 엑셀 개정판):
+//     ① 최근 3개월 안에 빈백(소파)·바디필로우를 산 회원  → 커버/리필 비즈 30% 쿠폰
+//     ② 가장 최근 본 상품이 커버·비즈(충전재)            → 커버/리필 비즈 30% 쿠폰
+//     ③ 가장 최근 본 상품의 판매가 구간                  → 2천 / 5천 / 1만 / 1.2만 / 2.5만원 쿠폰
+//     ④ 위 어디에도 해당 없음 (최근 본 상품 없음·조회 안 됨) → 중립 쿠폰 (5만원 이상 구매 시 3,000원)
 //     쿠폰 발급은 페이지가 카페24 다운로드 주소(/exec/front/newcoupon/IssueDownload)로 한다.
 //     발급이 끝나면 페이지가 /first/issued 로 알린다. 그 전에는 다시 눌러도 같은 쿠폰을 다시 받는다 (다시 뽑지 않는다).
 //  2회차 — 카카오톡 공유를 하면 1번 더. 적립금 3,000원을 서버가 지급한다 (사유 '12월프로모션 적립금').
@@ -15,14 +15,17 @@
 //       동시에 두 번 눌러도 예약은 하나만 잡히고, 카페24 응답이 끊기면 '확인 중'으로 잠가 다시 부르지 않는다.
 //       (0428 적립금 이벤트와 같은 카페24 호출, 순서는 추석 AI 사진관과 같다)
 //
-//  · 구매 이력: 카페24 주문을 백그라운드로 훑어 구매 회원 목록(winterDrawBuyers)을 만들어 두고 본다.
-//    회원마다 주문을 조회하면(카페24는 90일씩만 조회됨) 사람이 몰릴 때 API 한도에 걸리고 다른 기능까지 느려지기 때문.
-//    처음 배포하면 WINTER_DRAW_BUYER_SINCE(기본 2019-01-01)부터 훑고, 그 뒤 1시간마다 최근 며칠만 다시 본다.
+//  · 구매 이력: 카페24 주문(최근 3개월)을 백그라운드로 훑어 빈백·바디필로우를 산 회원과 마지막 주문일을
+//    winterDrawSofaBuyers 에 둔다. 회원마다 주문을 조회하면 사람이 몰릴 때 API 한도에 걸리고 다른 기능까지 느려지기 때문.
+//    빈백·바디필로우인지는 주문 상품 이름으로 본다(isSofaOrPillow) — 반값딜·예비맘·협력사·리퍼·세트 상품은
+//    쇼핑몰의 소파·바디필로우 분류에 들어 있지 않아서. 결제 안 된 주문·취소·반품된 상품은 뺀다.
+//    처음 배포하면 3개월 전부터 훑고, 그 뒤 1시간마다 최근 7일을 다시 본다 (입금이 늦은 주문까지).
 //    목록이 다 만들어지기 전에는 '구매 이력 없음'으로 보고 넘어간다 (진행 상황: GET /api/winter-draw/health).
+//    예전(12-01) 전체 구매 회원 목록 winterDrawBuyers 는 더 쓰지 않는다 (DB 에서 지워도 됨).
 //  · 커버·비즈 상품: 쇼핑몰 분류 커버(530·560)·비즈(충전재)(531)·커버&비즈(228)의 상품 번호를 6시간마다 받아 둔다.
 //    이너 & 비즈 패키지·365 케어 서비스는 넣지 않는다 (2026-12-01 결정).
 //  · 최근 본 상품은 브라우저 쿠키(recent_plist)라 페이지가 상품번호를 보낸다. 가격은 서버가 다시 조회한다.
-//  · 엑셀의 '최근 본 상품 없음(중립) 3,000원 쿠폰(6086913009200001387)'은 랜덤 발급으로 바뀌어 쓰지 않는다.
+//  · 판매가가 0원이거나 지워진 상품은 '조회 안 됨'으로 보고 그 앞에 본 상품으로 넘어간다.
 //  · 테스트 계정(testid)은 1회차를 누를 때마다 다시 해 볼 수 있다 — 흐름 확인용. 적립금은 테스트 계정도 한 번만.
 //  · memberId 는 브라우저가 보내는 값이다 (다른 이벤트와 같다).
 //
@@ -30,12 +33,12 @@
 // ================================================================
 'use strict';
 
-const crypto = require('crypto');
 const axios = require('axios');
 
 const COLLECTION = 'winterDrawEvent';      // 회원당 한 문서 (memberId unique)
-const BUYERS = 'winterDrawBuyers';         // 구매 이력 회원 { _id: memberId }
+const BUYERS = 'winterDrawSofaBuyers';     // 최근 빈백·바디필로우 구매 회원 { _id: memberId, last: 'YYYY-MM-DD', product }
 const META = 'winterDrawMeta';             // 구매 회원 목록을 어디까지 훑었는지
+const SCAN_META = 'sofaBuyerScan';         // META 안의 문서 _id (12-01 전체 구매 목록은 'buyerScan' — 안 씀)
 
 // ── 1회차 쿠폰 (뽑기 이벤트 쿠폰리스트_261130.xlsx) ──
 const COUPONS = {
@@ -45,6 +48,7 @@ const COUPONS = {
   t12000: { couponNo: '6086913000400001385', name: '[D-2] 200,000원 이상 구매 시 12,000원 추가 할인 쿠폰' },
   t25000: { couponNo: '6086913004400001386', name: '[D-2] 400,000원 이상 구매 시 25,000원 추가 할인 쿠폰' },
   care:   { couponNo: '6086913031100001388', name: '[D-2] 커버/리필 비즈 30% 할인 쿠폰' },
+  neutral: { couponNo: '6086913009200001387', name: '[D-2] 50,000원 이상 구매 시 3,000원 추가 할인 쿠폰' },   // 해당 없음(데이터 null)
 };
 // 최근 본 상품 판매가 구간 (min 이상) — 높은 것부터
 const PRICE_TIERS = [
@@ -54,8 +58,26 @@ const PRICE_TIERS = [
   { min: 50000,  key: 't5000' },    // 5만 ~ 15만원
   { min: 0,      key: 't2000' },    // 5만원 아래
 ];
-const RANDOM_KEYS = ['t2000', 't5000', 't10000', 't12000', 't25000'];
 const CARE_CATEGORIES = [530, 560, 531, 228];   // 케어 > 커버 · 커버 · 비즈(충전재) · 커버 & 비즈(충전재)
+
+// ── 1회차 ①: 최근 3개월 빈백(소파)·바디필로우 구매 ──
+const BUY_MONTHS = 3;
+const SCAN_RULE = 'sofa-pillow-3m-v1';    // 고르는 규칙을 바꾸면 이 값도 바꾼다 → 목록을 비우고 3개월 전부터 다시 훑는다
+// 빈백·바디필로우 모델 — 커버·이너·리필 비즈가 따로 팔리는 모델 (= 30% 쿠폰을 쓸 수 있는 상품)
+const SOFA_PILLOW_MODELS = ['맥스', '미디', '미니', '슬림', '라운저', '드롭', '버블', '피라미드', '팟', '프라임', '허기보', '오토만', '서포트'];
+const CARE_WORDS = /커버|이너|비즈|케어|리필|충전재|패키지|서비스/;
+const NOT_SOFA_WORDS = ['볼', '필로우', '쿠션', '러그', '도기보'];   // 볼 미니·미니 하트 필로우·캔버스 쿠션 미니·도기보 미니 등
+// 주문 상품 이름으로 빈백·바디필로우인지 본다. [반값딜]·(프리미엄 비즈) 같은 괄호 안은 떼고 낱말로 비교.
+// 2026-12-02 쇼핑몰 상품 529개로 확인: 소파·바디필로우 분류 121개 전부 맞음, 케어 분류 130개 전부 아님.
+// 모듀(모듈러 소파)·메이트 인형·롤 닷·지퍼롤·롤 스마일은 넣지 않는다 (소파·바디필로우 분류에 없음).
+function isSofaOrPillow(name) {
+  const base = String(name || '').replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ');
+  if (CARE_WORDS.test(base)) return false;
+  const words = base.split(/[\s+\/,&]+/).filter(Boolean);
+  if (words.some(w => NOT_SOFA_WORDS.includes(w))) return false;
+  if (words.some(w => SOFA_PILLOW_MODELS.includes(w))) return true;     // 롤 맥스·롤 미디·롤 미니도 여기서
+  return words.some((w, i) => w === '롤' && words[i + 1] === '메이트');  // 판다 롤 메이트 등
+}
 
 // ── 2회차 적립금 ──
 const MAX_POINT = 100000;                       // 설정 오타(0 하나 더)로 큰돈이 나가지 않게
@@ -66,11 +88,10 @@ const POINT_REASON = '12월프로모션 적립금';
 const TEST_IDS = (process.env.WINTER_DRAW_TEST_IDS || 'testid')
   .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const FRONT_APP_KEY = process.env.WINTER_DRAW_FRONT_KEY || 'R4as6neTNyXXjVfpfUj9lE';   // 페이지에도 들어 있는 공개 앱 키
-const BUYER_SINCE = /^\d{4}-\d{2}-\d{2}$/.test(process.env.WINTER_DRAW_BUYER_SINCE || '')
-  ? process.env.WINTER_DRAW_BUYER_SINCE : '2019-01-01';
-const CHUNK_DAYS = 15;            // 주문 조회 한 구간 — 카페24 offset 한도(1.5만 건) 안에 들도록 짧게
+const CHUNK_DAYS = 7;             // 주문 조회 한 구간 — 카페24 offset 한도(1.5만 건) 안에 들도록 짧게
 const PACE_MS = 1000;             // 주문 조회 사이 쉬는 시간 — 같은 토큰을 쓰는 다른 기능(챗봇 등) 몫을 남긴다
 const RESCAN_MS = 60 * 60 * 1000; // 구매 회원 목록 새로 보기
+const RESCAN_BACK_DAYS = 7;       // 새로 볼 때 지난번 끝난 날의 며칠 전부터 — 늦게 입금된 주문까지
 const CARE_REFRESH_MS = 6 * 60 * 60 * 1000;
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -110,6 +131,14 @@ function addDays(day, n) {
   const t = Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + n * 86400000;
   return new Date(t).toISOString().slice(0, 10);
 }
+// n개월 전·후 같은 날 — 그 달에 없는 날(9/31 등)은 그 달 마지막 날
+function addMonths(day, n) {
+  const y = +day.slice(0, 4), m = +day.slice(5, 7) - 1 + n, d = +day.slice(8, 10);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+}
+// 이 날짜(포함) 이후 주문이면 '최근 3개월 구매'
+function buySince() { return addMonths(kstDay(new Date()), -BUY_MONTHS); }
 
 // 2차 예약이 API 를 부르기 전 단계(reserved)에서 2분 넘게 멈췄으면 되돌려도 된다 — 서버가 그 사이 죽은 경우.
 // calling 에서 멈춘 것은 Cafe24 가 지급했을 수 있으므로 자동으로 풀지 않는다.
@@ -189,7 +218,7 @@ function mount(app, deps) {
       .finally(() => setTimeout(careLoop, careSet.size ? CARE_REFRESH_MS : 10 * 60 * 1000));
   }
 
-  // ── 구매 회원 목록 (관리자 주문 API 를 구간별로 훑는다) ──
+  // ── 최근 빈백·바디필로우 구매 회원 목록 (관리자 주문 API 를 상품까지 받아 구간별로 훑는다) ──
   let scanning = false;
   let buyerReady = false;
   async function scanRange(from, to) {
@@ -197,19 +226,27 @@ function mount(app, deps) {
     let found = 0;
     for (;;) {
       const d = await withRetry(() => apiRequest('GET', `https://${mallId}.cafe24api.com/api/v2/admin/orders`, {},
-        { shop_no: 1, start_date: from, end_date: to, limit: 100, offset }, { timeout: 30000 }));
+        { shop_no: 1, start_date: from, end_date: to, embed: 'items', limit: 100, offset }, { timeout: 30000 }));
       const orders = (d && d.orders) || [];
-      const ids = new Set();
+      const hits = new Map();                                 // memberId → { last, product } (이 페이지에서 가장 늦은 주문)
       for (const o of orders) {
         if (o.paid === 'F' || o.canceled === 'T') continue;   // 결제 안 된 주문·취소 주문은 빼고
         const id = normId(o.member_id);
-        if (id) ids.add(id);
+        if (!id) continue;
+        const item = (o.items || []).find(it =>
+          !/^[CR]/.test(String(it.order_status || '')) &&    // 취소(C)·반품(R)된 상품 빼고
+          it.gift !== 'T' &&                                  // 사은품 빼고
+          isSofaOrPillow(it.product_name || it.product_name_default));
+        if (!item) continue;
+        const day = /^\d{4}-\d{2}-\d{2}/.test(String(o.order_date || '')) ? String(o.order_date).slice(0, 10) : to;
+        const had = hits.get(id);
+        if (!had || had.last < day) hits.set(id, { last: day, product: String(item.product_name || item.product_name_default || '').slice(0, 80) });
       }
-      if (ids.size) {
-        await buyersCol().bulkWrite([...ids].map(id => ({
-          updateOne: { filter: { _id: id }, update: { $setOnInsert: { at: new Date() } }, upsert: true },
+      if (hits.size) {
+        await buyersCol().bulkWrite([...hits].map(([id, h]) => ({
+          updateOne: { filter: { _id: id }, update: { $max: { last: h.last }, $set: { product: h.product, at: new Date() } }, upsert: true },
         })), { ordered: false });
-        found += ids.size;
+        found += hits.size;
       }
       if (orders.length < 100) break;
       offset += 100;
@@ -223,31 +260,35 @@ function mount(app, deps) {
     scanning = true;
     const started = Date.now();
     try {
-      const meta = (await metaCol().findOne({ _id: 'buyerScan' })) || {};
+      const meta = (await metaCol().findOne({ _id: SCAN_META })) || {};
       const today = kstDay(new Date());
-      // 지난번에 본 날의 이틀 전부터 — 늦게 결제된 주문까지 잡는다. 시작일이 바뀌면 처음부터.
-      let from = meta.since === BUYER_SINCE && meta.through ? addDays(meta.through, -2) : BUYER_SINCE;
-      if (from < BUYER_SINCE) from = BUYER_SINCE;
+      const start = addMonths(today, -BUY_MONTHS);
+      if (meta.through && meta.rule !== SCAN_RULE) {           // 고르는 규칙이 바뀌었다 → 목록을 비우고 처음부터
+        await buyersCol().deleteMany({});
+        await metaCol().deleteOne({ _id: SCAN_META });
+        buyerReady = false;
+        console.log('[윈터뽑기] 구매 회원 고르는 규칙이 바뀌어 목록을 다시 만듭니다');
+      }
+      // 지난번에 본 날의 7일 전부터 — 늦게 입금된 주문까지 잡는다. 처음이면 3개월 전부터.
+      let from = meta.rule === SCAN_RULE && meta.through ? addDays(meta.through, -RESCAN_BACK_DAYS) : start;
+      if (from < start) from = start;
       let n = 0;
       while (from <= today) {
         const to = addDays(from, CHUNK_DAYS - 1) < today ? addDays(from, CHUNK_DAYS - 1) : today;
-        try {
-          await scanRange(from, to);
-        } catch (e) {
-          const st = e && e.response && e.response.status;
-          if (!(st >= 400 && st < 500 && st !== 429)) throw e;   // 일시 오류는 이번 회차를 멈추고 다음에 이어서
-          console.warn(`[윈터뽑기] ${from}~${to} 주문 조회 건너뜀 (${st})`);   // 조회가 안 되는 오래된 기간 등
-        }
-        await metaCol().updateOne({ _id: 'buyerScan' },
-          { $set: { since: BUYER_SINCE, through: to, updatedAt: new Date() } }, { upsert: true });
-        if (++n % 12 === 0) console.log(`[윈터뽑기] 구매 회원 목록 ${to} 까지 확인`);
+        // 오류가 나면 이번 회차를 멈추고 다음에 이어서 (구간을 건너뛰고 '다 됐다'고 하지 않는다)
+        await scanRange(from, to);
+        await metaCol().updateOne({ _id: SCAN_META },
+          { $set: { rule: SCAN_RULE, through: to, updatedAt: new Date() } }, { upsert: true });
+        if (++n % 4 === 0) console.log(`[윈터뽑기] 빈백·바디필로우 구매 회원 ${to} 까지 확인`);
         from = addDays(to, 1);
         await sleep(PACE_MS);
       }
       buyerReady = true;
-      console.log(`[윈터뽑기] 구매 회원 목록 완료 · ${await buyersCol().estimatedDocumentCount()}명 · ${Math.round((Date.now() - started) / 1000)}초`);
+      console.log(`[윈터뽑기] 빈백·바디필로우 구매 회원 목록 완료 (${start}~) · ${await buyersCol().estimatedDocumentCount()}명 · ${Math.round((Date.now() - started) / 1000)}초`);
     } catch (e) {
-      console.error('[윈터뽑기] 구매 회원 목록 오류 — 다음에 이어서:', e.message);
+      const st = e && e.response && e.response.status;
+      console.error('[윈터뽑기] 구매 회원 목록 오류 — 다음에 이어서:', st || '', e.message,
+        st ? JSON.stringify((e.response && e.response.data) || {}).slice(0, 300) : '');
     } finally {
       scanning = false;
     }
@@ -255,24 +296,25 @@ function mount(app, deps) {
   function scanLoop() {
     scanPass().finally(() => setTimeout(scanLoop, buyerReady ? RESCAN_MS : 10 * 60 * 1000));
   }
-  // true = 구매 회원, false = 아님, null = 목록을 아직 만드는 중이라 모름
+  // 최근 3개월 안에 빈백·바디필로우를 샀으면 그 기록 { last, product }, 아니면 false, 목록을 아직 만드는 중이면 null
   async function buyerState(memberId) {
-    if (await buyersCol().findOne({ _id: memberId }, { projection: { _id: 1 } })) return true;
+    const b = await buyersCol().findOne({ _id: memberId });
+    if (b && b.last >= buySince()) return b;
     if (!buyerReady) {
-      const meta = await metaCol().findOne({ _id: 'buyerScan' });
-      buyerReady = !!(meta && meta.since === BUYER_SINCE && meta.through >= addDays(kstDay(new Date()), -3));
+      const meta = await metaCol().findOne({ _id: SCAN_META });
+      buyerReady = !!(meta && meta.rule === SCAN_RULE && meta.through >= addDays(kstDay(new Date()), -3));
     }
     return buyerReady ? false : null;
   }
 
-  // 상품 판매가 조회. 없거나 지워진 상품이면 null — 그 앞에 본 상품으로 넘어간다.
+  // 상품 판매가 조회. 없거나 지워졌거나 0원인 상품이면 null — 그 앞에 본 상품으로 넘어간다.
   async function priceOf(productNo) {
     try {
       const d = await apiRequest('GET', `https://${mallId}.cafe24api.com/api/v2/admin/products/${productNo}`, {},
         { shop_no: 1, fields: 'product_no,product_name,price' }, { timeout: 10000 });
       const p = d && d.product;
       const price = p ? Number(p.price) : NaN;
-      return Number.isFinite(price) ? { productNo: Number(productNo), productName: p.product_name || '', price: Math.round(price) } : null;
+      return Number.isFinite(price) && price > 0 ? { productNo: Number(productNo), productName: p.product_name || '', price: Math.round(price) } : null;
     } catch (e) {
       return null;
     }
@@ -281,7 +323,7 @@ function mount(app, deps) {
   // 1회차 쿠폰 정하기
   async function decide(memberId, productNos) {
     const buyer = await buyerState(memberId);
-    if (buyer === true) return { key: 'care', reason: 'buyer' };
+    if (buyer) return { key: 'care', reason: 'buyer', bought: { last: buyer.last, product: buyer.product || '' } };
     let found = null;
     for (const no of productNos) { found = await priceOf(no); if (found) break; }
     const base = { buyer: buyer === null ? 'unknown' : false };
@@ -290,7 +332,7 @@ function mount(app, deps) {
       const tier = PRICE_TIERS.find(t => found.price >= t.min);
       return { ...base, key: tier.key, reason: 'price', product: found };
     }
-    return { ...base, key: RANDOM_KEYS[crypto.randomInt(0, RANDOM_KEYS.length)], reason: 'random' };
+    return { ...base, key: 'neutral', reason: 'none' };   // 최근 본 상품이 없거나 조회가 안 됨 → 중립 쿠폰
   }
 
   // ── 진행 상태 ──
@@ -308,10 +350,11 @@ function mount(app, deps) {
   // ── 준비 상태 (개인정보 없음) — 배포 후 구매 회원 목록이 다 만들어졌는지 보는 용도 ──
   app.get('/api/winter-draw/health', allowRead, async (req, res) => {
     try {
-      const meta = (await metaCol().findOne({ _id: 'buyerScan' })) || {};
+      const meta = (await metaCol().findOne({ _id: SCAN_META })) || {};
       return res.json({
         ok: true,
-        buyers: { ready: buyerReady, scanning, since: meta.since || null, through: meta.through || null, count: await buyersCol().estimatedDocumentCount() },
+        // 최근 3개월 빈백·바디필로우 구매 회원 — since 부터 through 까지 확인함 (count 에는 3개월이 지난 회원도 섞여 있을 수 있음)
+        buyers: { ready: buyerReady, scanning, rule: meta.rule || null, since: buySince(), through: meta.through || null, count: await buyersCol().estimatedDocumentCount() },
         care: { count: careSet.size, loadedAt: careLoadedAt },
         point: POINT,
       });
@@ -337,6 +380,7 @@ function mount(app, deps) {
       const d = await decide(memberId, nos);
       const first = { key: d.key, couponNo: COUPONS[d.key].couponNo, reason: d.reason, at: new Date() };
       if (d.product) first.product = d.product;
+      if (d.bought) first.bought = d.bought;              // 최근 빈백·바디필로우 주문일·상품 (확인용)
       if (d.buyer === 'unknown') first.buyerUnknown = true;
 
       try {
@@ -347,7 +391,7 @@ function mount(app, deps) {
         if (e.code !== 11000) throw e;
       }
       const doc = await col().findOne({ memberId });
-      console.log(`[윈터뽑기] 1회차: ${memberId} → ${doc.first.key} (${doc.first.reason}${d.product ? ' · ' + d.product.productNo + ' ' + d.product.price + '원' : ''})`);
+      console.log(`[윈터뽑기] 1회차: ${memberId} → ${doc.first.key} (${doc.first.reason}${d.product ? ' · ' + d.product.productNo + ' ' + d.product.price + '원' : ''}${d.bought ? ' · ' + d.bought.last + ' ' + d.bought.product : ''})`);
       return res.json({ ok: true, ...view(doc) });
     } catch (err) {
       console.error('[윈터뽑기] 1회차 오류:', err.message);
@@ -459,10 +503,10 @@ function mount(app, deps) {
   setTimeout(careLoop, 15 * 1000);
   setTimeout(scanLoop, 30 * 1000);
 
-  console.log(`✅ [윈터뽑기] 라우트 등록 완료 · 2회차 적립금 ${POINT}원 · 구매 회원 목록 ${BUYER_SINCE}~`);
+  console.log(`✅ [윈터뽑기] 라우트 등록 완료 · 2회차 적립금 ${POINT}원 · 빈백·바디필로우 구매 ${BUY_MONTHS}개월 (${buySince()}~)`);
 }
 
 module.exports = { mount, COLLECTION, BUYERS };
 
 // 테스트용 내부 진입점 (라우트에는 쓰지 않는다)
-module.exports.__internals = { normId, originAllowed, view, kstDay, addDays, COUPONS, PRICE_TIERS, RANDOM_KEYS, CARE_CATEGORIES };
+module.exports.__internals = { normId, originAllowed, view, kstDay, addDays, addMonths, isSofaOrPillow, COUPONS, PRICE_TIERS, CARE_CATEGORIES, SCAN_RULE };
