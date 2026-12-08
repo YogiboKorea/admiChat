@@ -6915,6 +6915,14 @@ app.delete('/api/warranty/promotions/:id', requireAdminPin, async (req, res) => 
     }
     winterDraw.mount(app, { getDb: () => db, apiRequest, mallId: CAFE24_MALLID });
 
+    // [3D 내 방 꾸미기] AI 평면도 분석 적립금 차감 (2026.12) — vmd3d 온라인몰 서버(room3d)만 부른다 (ROOM3D_POINTS_SECRET 서명)
+    // 모듈을 못 불러와도 이 기능만 꺼지고 나머지는 그대로 뜬다
+    try {
+      require('./room3dPoints').mount(app, { getDb: () => db, apiRequest, mallId: CAFE24_MALLID });
+    } catch (err) {
+      console.error('❌ [3D 적립금] 모듈 등록 실패 — 이 기능만 꺼짐:', err.message);
+    }
+
     // [온라인 판매현황 · 팝업스토어] onOrder 서버에서 옮겨 온 API — on DB (2026-10 클라우드타입 서버 통합)
     onOrder.mount(app, { getDb: () => db });
 
