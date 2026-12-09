@@ -14,10 +14,10 @@
 //     브라우저가 보낸 아이디를 그대로 믿는 다른 이벤트와 다르다.
 //   · 차감 번호마다 한 번만 차감 · 한 번만 환불. 회원당 하루 ROOM3D_POINTS_DAILY 번까지 (기본 10).
 //   · 15분 안에 confirm 이 오지 않은 차감은 저절로 돌려준다 (분석 서버가 중간에 멈춘 경우 — 손님 편으로).
-//   · 카페24 응답이 끊겨 결과를 모르면 '확인 중'으로 두고, 적립금 내역에서 차감 번호를 찾아 정리한다.
+//   · 카페24 응답이 끊겨 결과를 모르면 '확인 중'으로 두고, 적립금 내역에서 이 이름의 줄 수를 우리 기록과 견주어 정리한다.
 //   · 기록(회원 아이디·금액·시각·상태)은 1년 뒤 저절로 지워진다. 로그에는 아이디 앞 3글자만 찍는다.
 //
-//   카페24 적립금 내역에 보이는 이름: '3D 평면도 AI 분석 #1a2b3c4d' · 환불 '3D 평면도 AI 분석 환불 #1a2b3c4d'
+//   카페24 적립금 내역에 보이는 이름: '3D 내 방 꾸미기 AI 분석' · 환불 '3D 내 방 꾸미기 AI 분석 환불' (번호 없이 한글만)
 //   라우트는 server.js 에서 mount(app, deps) 로 붙인다. 경로는 POST /api/room3d/points/{balance|charge|confirm|refund}
 // ================================================================
 'use strict';
@@ -28,7 +28,7 @@ const COLLECTION = 'room3dPoints';
 const MAX_PRICE = 5000;                          // 설정 오타(0 하나 더)로 큰돈이 빠지지 않게
 const PRICE = Math.min(Math.max(parseInt(process.env.ROOM3D_POINTS_PRICE || '500', 10) || 0, 0), MAX_PRICE);
 const DAILY = Math.max(1, parseInt(process.env.ROOM3D_POINTS_DAILY || '10', 10) || 10);
-const REASON = '3D 평면도 AI 분석';
+const REASON = '3D 내 방 꾸미기 AI 분석';
 const SIGN_AGE = 120;                            // 초: 서명을 받아 주는 시간
 const CONFIRM_MS = 15 * 60 * 1000;               // 이 안에 confirm 이 없으면 돌려준다
 const KEEP_MS = 365 * 24 * 3600 * 1000;          // 기록 보관 1년
@@ -44,8 +44,10 @@ const validCharge = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 const validMember = (v) => typeof v === 'string' && /^[A-Za-z0-9_.@-]{1,100}$/.test(v);
 const mask = (id) => String(id || '').slice(0, 3) + '***';
 const tagOf = (id) => '#' + String(id).slice(0, 8);
-const chargeText = (d) => `${REASON} ${tagOf(d._id)}`;
-const refundText = (d) => `${REASON} 환불 ${tagOf(d._id)}`;
+const CHARGE_TEXT = REASON;
+const REFUND_TEXT = `${REASON} 환불`;
+const DEDUCTED = ['charged', 'done', 'refunding', 'refund-unknown', 'refunded', 'refund-failed'];   // 카페24에서 실제로 빠진 것
+const kstStart = (day) => new Date(`${day}T00:00:00+09:00`);
 const docOf = (r) => (r && r.value !== undefined && r.ok !== undefined ? r.value : r);   // 드라이버 5·6 모두
 function kstDay(d = new Date()) { return new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
 function addDays(day, n) {
@@ -70,11 +72,27 @@ function mount(app, deps) {
   }
   const points = (type, memberId, amount, reason) => apiRequest('POST', pointsUrl(),
     { shop_no: 1, request: { member_id: memberId, order_id: null, amount, type, reason } }, {}, { timeout: 15000 });
-  async function historyHas(d, text) {   // 그날 앞뒤 적립금 내역에 이 이름이 있는지
+  // 내역에는 차감 번호가 없으므로 (이름은 한글만) 그 회원의 '전날부터 오늘까지' 이 이름의 줄 수를 우리 기록 수와 견준다.
+  // 내역이 더 많으면 결과를 모르던 것이 실제로 처리된 것. 같은 회원의 것이 여럿이면 오래된 것부터 하나씩.
+  async function historyCount(d, text) {
     const r = await apiRequest('GET', pointsUrl(), {},
       { shop_no: 1, member_id: d.memberId, start_date: addDays(d.day, -1), end_date: kstDay(), limit: 100 }, { timeout: 15000 });
-    return JSON.stringify(r || {}).includes(text);
+    const rows = Object.values(r || {}).find(Array.isArray) || [];
+    return rows.filter((o) => o && Object.values(o).some((v) => typeof v === 'string' && v.trim() === text)).length;
   }
+  async function chargeSeen(d) {
+    const from = addDays(d.day, -1);
+    const known = await col().countDocuments({ memberId: d.memberId, day: { $gte: from }, status: { $in: DEDUCTED } });
+    return (await historyCount(d, CHARGE_TEXT)) > known;
+  }
+  async function refundSeen(d) {
+    const from = addDays(d.day, -1);
+    const known = await col().countDocuments({ memberId: d.memberId, status: 'refunded', refundedAt: { $gte: kstStart(from) } });
+    return (await historyCount(d, REFUND_TEXT)) > known;
+  }
+  // 그 회원의 차감·환불이 지금 진행 중이면 내역 줄 수가 흔들리므로 이번 정리에서는 건너뛴다
+  const memberBusy = async (memberId) => !!(await col().findOne({ memberId, $or: [
+    { status: { $in: ['reserved', 'calling'] } }, { status: 'refunding', updatedAt: { $gt: new Date(Date.now() - 3 * 60e3) } }] }));
   const statusOf = (e) => (e && e.response && e.response.status) || 0;
 
   // 회원마다 차례로 (같은 회원의 차감이 동시에 두 번 카페24로 가지 않게)
@@ -106,7 +124,7 @@ function mount(app, deps) {
     if (balance < PRICE) return fail('short', { balance, price: PRICE });
     await set(chargeId, { status: 'calling', calledAt: new Date() });
     try {
-      await points('decrease', memberId, PRICE, chargeText({ _id: chargeId }));
+      await points('decrease', memberId, PRICE, CHARGE_TEXT);
     } catch (e) {
       const st = statusOf(e);
       if (st >= 400 && st < 500) {   // 카페24가 분명히 거절(요청 한도 429 포함) — 차감 안 됨
@@ -134,7 +152,7 @@ function mount(app, deps) {
       { $set: { status: 'refunding', refundWhy: why, updatedAt: new Date() }, $inc: { refundTries: 1 } }, { returnDocument: 'after' }));
     if (!d) { const x = await col().findOne({ _id: chargeId }); return (x && x.status) || 'none'; }
     try {
-      await points('increase', d.memberId, d.amount, refundText(d));
+      await points('increase', d.memberId, d.amount, REFUND_TEXT);
     } catch (e) {
       const st = statusOf(e);
       if (st >= 400 && st < 500 && st !== 429) {
@@ -166,8 +184,9 @@ function mount(app, deps) {
       const each = async (list, fn) => { for (const d of list) { try { await fn(d); } catch (e) { console.error('[3D 적립금] 정리 중 오류:', tagOf(d._id), e.message); } } };   // 하나가 막혀도 나머지는 계속
       await each(await col().find({ status: 'charged', chargedAt: { $lt: ago(CONFIRM_MS) } }).limit(20).toArray(), (d) => refund(d._id, 'no-confirm'));
       // 차감 결과를 모름 → 내역에 있으면 돌려주고, 10분이 지나도 없으면 차감 안 된 것으로
-      await each(await col().find({ status: 'unknown', updatedAt: { $lt: ago(60e3) } }).limit(20).toArray(), async (d) => {
-        if (await historyHas(d, chargeText(d))) {
+      await each(await col().find({ status: 'unknown', updatedAt: { $lt: ago(60e3) } }).sort({ createdAt: 1 }).limit(20).toArray(), async (d) => {
+        if (await memberBusy(d.memberId)) return;
+        if (await chargeSeen(d)) {
           const r = await col().updateOne({ _id: d._id, status: 'unknown' }, { $set: { status: 'charged', chargedAt: d.createdAt, updatedAt: new Date() } });
           if (r.modifiedCount) await refund(d._id, 'unknown');
         } else if (Date.now() - new Date(d.createdAt).getTime() > 10 * 60e3) {
@@ -175,8 +194,9 @@ function mount(app, deps) {
         }
       });
       // 환불 결과를 모름 → 내역에 환불이 있으면 끝, 없으면 다시 (다섯 번까지)
-      await each(await col().find({ status: { $in: ['refunding', 'refund-unknown'] }, updatedAt: { $lt: ago(3 * 60e3) } }).limit(20).toArray(), async (d) => {
-        if (await historyHas(d, refundText(d))) await col().updateOne({ _id: d._id, status: d.status }, { $set: { status: 'refunded', refundedAt: new Date(), updatedAt: new Date() } });
+      await each(await col().find({ status: { $in: ['refunding', 'refund-unknown'] }, updatedAt: { $lt: ago(3 * 60e3) } }).sort({ createdAt: 1 }).limit(20).toArray(), async (d) => {
+        if (await memberBusy(d.memberId)) return;
+        if (await refundSeen(d)) await col().updateOne({ _id: d._id, status: d.status }, { $set: { status: 'refunded', refundedAt: new Date(), updatedAt: new Date() } });
         else if ((d.refundTries || 0) >= 5) {
           await col().updateOne({ _id: d._id, status: d.status }, { $set: { status: 'refund-failed', updatedAt: new Date() } });
           console.error('[3D 적립금] ★ 환불 다섯 번 실패 — 직접 확인 필요:', tagOf(d._id), mask(d.memberId));
