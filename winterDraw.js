@@ -48,9 +48,11 @@ const COUPONS = {
   t12000: { couponNo: '6086913000400001385', name: '[D-2] 200,000원 이상 구매 시 12,000원 추가 할인 쿠폰' },
   t25000: { couponNo: '6086913004400001386', name: '[D-2] 400,000원 이상 구매 시 25,000원 추가 할인 쿠폰' },
   care:   { couponNo: '6086913031100001388', name: '[D-2] 커버/리필 비즈 30% 할인 쿠폰' },
-  neutral: { couponNo: '6086938096500001391', name: '[D-2] 50,000원 이상 구매 시 3,000원 추가 할인 쿠폰' },   // 해당 없음(데이터 null)
+  neutral: { couponNo: '6086938096500001391', name: '[D-2] 50,000원 이상 구매 시 3,000원 추가 할인 쿠폰' },   // 12-10 전까지 해당 없음 쿠폰 — 이제 안 줌(이미 받은 기록 보기용)
 };
 // 최근 본 상품 판매가 구간 (min 이상) — 높은 것부터
+// 해당 없음(최근 본 상품 없음·조회 안 됨) — 12-10 사용자 요청: 중립 3천원(neutral) 대신 7만원 이상 5천원 쿠폰
+const NONE_KEY = 't5000';
 const PRICE_TIERS = [
   { min: 400000, key: 't25000' },   // 40만원 이상
   { min: 250000, key: 't12000' },   // 25만 ~ 40만원
@@ -333,7 +335,7 @@ function mount(app, deps) {
       const tier = PRICE_TIERS.find(t => found.price >= t.min);
       return { ...base, key: tier.key, reason: 'price', product: found };
     }
-    return { ...base, key: 'neutral', reason: 'none' };   // 최근 본 상품이 없거나 조회가 안 됨 → 중립 쿠폰
+    return { ...base, key: NONE_KEY, reason: 'none' };    // 최근 본 상품이 없거나 조회가 안 됨 → 5천원 쿠폰 (12-10 전엔 중립 3천원)
   }
 
   // ── 진행 상태 ──
@@ -342,6 +344,7 @@ function mount(app, deps) {
       const memberId = normId(req.query.memberId);
       let doc = memberId ? await col().findOne({ memberId }) : null;
       if (doc && doc.first && doc.first.issuedAt && !doc.first.issuedBy) doc = await recheckOld(doc);
+      doc = await moveNeutral(doc);
       return res.json({ ok: true, ...view(doc) });
     } catch (err) {
       console.error('[윈터뽑기] 상태 조회 오류:', err.message);
@@ -375,7 +378,7 @@ function mount(app, deps) {
       // 테스트 계정은 1회차부터 다시 — 단 적립금 기록(second)은 남겨 테스트 계정도 적립금은 한 번만 받는다
       if (test) await col().updateOne({ memberId }, { $unset: { first: '', shared: '' } });
 
-      const had = await col().findOne({ memberId });
+      const had = await moveNeutral(await col().findOne({ memberId }));
       if (had && had.first) {                              // 같은 쿠폰 다시 받기
         // 쿠폰함에는 들어갔는데 기록만 못 했을 수 있다 — 그러면 또 내려받지 않게 여기서 '받음'으로 적는다
         if (!had.first.issuedAt && await couponIssued(had.first, memberId, 1) === true) {
@@ -433,6 +436,22 @@ function mount(app, deps) {
   function markIssued(memberId, msg, by) {
     return col().updateOne({ memberId, first: { $exists: true }, 'first.issuedAt': { $exists: false } },
       { $set: { 'first.issuedAt': new Date(), 'first.issueMsg': String(msg || '').slice(0, 120), 'first.issuedBy': by } });
+  }
+
+  // 12-10 전에 중립 3천원으로 정해졌지만 아직 못 받은 회원 → 5천원 쿠폰으로 옮긴다.
+  //   카페24에 3천원 쿠폰이 이미 들어가 있으면 '받음'으로만 적고 그대로 둔다(두 장 주지 않게). 확인이 안 되면 다음에 다시.
+  async function moveNeutral(doc) {
+    const f = doc && doc.first;
+    if (!f || f.key !== 'neutral' || f.issuedAt) return doc;
+    const got = await couponIssued(f, doc.memberId, 1);
+    if (got === null) return doc;
+    if (got) await markIssued(doc.memberId, '', 'cafe24');
+    else {
+      await col().updateOne({ memberId: doc.memberId, 'first.key': 'neutral', 'first.issuedAt': { $exists: false } },
+        { $set: { 'first.key': NONE_KEY, 'first.couponNo': COUPONS[NONE_KEY].couponNo, 'first.movedFrom': 'neutral', 'first.movedAt': new Date() } });
+      console.log(`[윈터뽑기] 중립 → 5천원 쿠폰으로 옮김: ${doc.memberId}`);
+    }
+    return col().findOne({ memberId: doc.memberId });
   }
 
   // 확인 없이 '받음'으로 적힌 예전 기록(issuedBy 없음) — 카페24에 정말 없으면 '받음'을 지워 다시 받을 수 있게 한다
