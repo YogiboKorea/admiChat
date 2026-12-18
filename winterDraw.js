@@ -324,14 +324,16 @@ function mount(app, deps) {
   }
 
   // 1회차 쿠폰 정하기
+  //   12-18 사용자 요청: 커버/리필 비즈 30%(care) 쿠폰은 뺀다 — 빈백·바디필로우 구매 회원·최근 본 커버·비즈도 판매가 구간대로.
+  //   (옛 규칙은 주석으로 남김. 이미 care 를 받은 기록은 그대로 둔다)
   async function decide(memberId, productNos) {
-    const buyer = await buyerState(memberId);
-    if (buyer) return { key: 'care', reason: 'buyer', bought: { last: buyer.last, product: buyer.product || '' } };
+    // const buyer = await buyerState(memberId);
+    // if (buyer) return { key: 'care', reason: 'buyer', bought: { last: buyer.last, product: buyer.product || '' } };
     let found = null;
     for (const no of productNos) { found = await priceOf(no); if (found) break; }
-    const base = { buyer: buyer === null ? 'unknown' : false };
+    const base = {};
     if (found) {
-      if (careSet.has(found.productNo)) return { ...base, key: 'care', reason: 'care', product: found };
+      // if (careSet.has(found.productNo)) return { ...base, key: 'care', reason: 'care', product: found };
       const tier = PRICE_TIERS.find(t => found.price >= t.min);
       return { ...base, key: tier.key, reason: 'price', product: found };
     }
@@ -439,14 +441,19 @@ function mount(app, deps) {
   }
 
   // 12-10 전에 중립 3천원으로 정해졌지만 아직 못 받은 회원 → 5천원 쿠폰으로 옮긴다.
-  //   카페24에 3천원 쿠폰이 이미 들어가 있으면 '받음'으로만 적고 그대로 둔다(두 장 주지 않게). 확인이 안 되면 다음에 다시.
+  // 12-18 전에 커버/비즈 30%(care)로 정해졌지만 아직 못 받은 회원 → 1회차 기록을 지워 다시 뽑게 한다(판매가 구간대로 다시 정함).
+  //   카페24에 예전 쿠폰이 이미 들어가 있으면 '받음'으로만 적고 그대로 둔다(두 장 주지 않게). 확인이 안 되면 다음에 다시.
   async function moveNeutral(doc) {
     const f = doc && doc.first;
-    if (!f || f.key !== 'neutral' || f.issuedAt) return doc;
+    if (!f || (f.key !== 'neutral' && f.key !== 'care') || f.issuedAt) return doc;
     const got = await couponIssued(f, doc.memberId, 1);
     if (got === null) return doc;
     if (got) await markIssued(doc.memberId, '', 'cafe24');
-    else {
+    else if (f.key === 'care') {
+      await col().updateOne({ memberId: doc.memberId, 'first.key': 'care', 'first.issuedAt': { $exists: false } },
+        { $set: { droppedCare: { ...f, droppedAt: new Date() } }, $unset: { first: '' } });
+      console.log(`[윈터뽑기] 커버 30% 못 받은 기록 → 다시 뽑기로: ${doc.memberId}`);
+    } else {
       await col().updateOne({ memberId: doc.memberId, 'first.key': 'neutral', 'first.issuedAt': { $exists: false } },
         { $set: { 'first.key': NONE_KEY, 'first.couponNo': COUPONS[NONE_KEY].couponNo, 'first.movedFrom': 'neutral', 'first.movedAt': new Date() } });
       console.log(`[윈터뽑기] 중립 → 5천원 쿠폰으로 옮김: ${doc.memberId}`);
@@ -589,8 +596,9 @@ function mount(app, deps) {
   }
 
   // 서버가 뜬 뒤 조금 있다가 목록 만들기 시작 — 시작 직후 다른 초기화와 겹치지 않게
-  setTimeout(careLoop, 15 * 1000);
-  setTimeout(scanLoop, 30 * 1000);
+  // 12-18 커버 30% 쿠폰을 빼서 커버·비즈 상품 목록과 빈백·바디필로우 구매 회원 목록은 더 쓰지 않는다 (카페24 호출을 아끼려고 멈춤)
+  // setTimeout(careLoop, 15 * 1000);
+  // setTimeout(scanLoop, 30 * 1000);
 
   console.log(`✅ [윈터뽑기] 라우트 등록 완료 · 2회차 적립금 ${POINT}원 · 빈백·바디필로우 구매 ${BUY_MONTHS}개월 (${buySince()}~)`);
 }
