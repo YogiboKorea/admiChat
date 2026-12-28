@@ -6923,6 +6923,13 @@ app.delete('/api/warranty/promotions/:id', requireAdminPin, async (req, res) => 
       console.error('❌ [3D 적립금] 모듈 등록 실패 — 이 기능만 꺼짐:', err.message);
     }
 
+    // [프로모션 클릭 데이터] 버튼별 클릭·누른 위치·마우스 분포를 날짜별로 (2026.12) — 보는 화면: /promo-click-admin.html
+    try {
+      await require('./promoClick').mount(app, { getDb: () => db });
+    } catch (err) {
+      console.error('❌ [프로모션 클릭] 모듈 등록 실패 — 이 기능만 꺼짐:', err.message);
+    }
+
     // [온라인 판매현황 · 팝업스토어] onOrder 서버에서 옮겨 온 API — on DB (2026-10 클라우드타입 서버 통합)
     onOrder.mount(app, { getDb: () => db });
 

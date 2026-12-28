@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>프로모션 클릭 데이터</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* 내부 운영 도구 — 보기 전용. 흰 바탕 · 프리텐다드 · 요기보 파랑(#3FA6D3). 윈터페스타 관리 화면과 같은 모양 */
+:root{
+  --font:Pretendard,"Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --ink:#1A1A1A; --ink-2:#444; --ink-3:#717171; --line:#E4E7EA; --line-2:#CBD1D7; --soft:#F5F7F9;
+  --blue:#3FA6D3; --blue-ink:#17749F; --blue-050:#EAF5FB; --bad:#B42318;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.5;letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;margin:0}
+.wrap{max-width:1320px;margin:0 auto;padding:0 20px 80px}
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+.top .in{max-width:1320px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em}
+h2{margin:0;font-size:16px;font-weight:700;letter-spacing:-.02em}
+.sp{flex:1}
+.key{display:flex;gap:6px;align-items:center}
+.key input{width:200px;max-width:48vw}
+.key input,.date{height:36px;padding:0 12px;border:1px solid var(--line-2);border-radius:8px;background:#fff;outline:none}
+.key input:focus,.date:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(63,166,211,.2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line-2);background:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.btn.pri:hover{background:#3093C0}
+.btn:focus-visible,.tab:focus-visible,.go:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.status{font-size:13px;color:var(--ink-3)}
+.status.err{color:var(--bad);font-weight:600}
+.locked{padding:80px 20px;text-align:center;color:var(--ink-3)}
+.locked .t{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:6px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.period{margin-top:20px}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}
+.tab{height:36px;padding:0 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--ink-3);border:1px solid transparent}
+.tab:hover{background:var(--soft)}
+.tab[aria-pressed="true"]{border-color:var(--blue);color:var(--blue-ink);background:var(--blue-050)}
+.check{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink-2);cursor:pointer}
+.check input{width:16px;height:16px;margin:0;accent-color:var(--blue)}
+section{margin-top:36px}
+.sum{margin:14px 0 0;font-size:15px;color:var(--ink-2)}
+.sum b{font-size:18px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.sum span{margin-right:22px;white-space:nowrap}
+
+.tbl{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;width:100%}
+th,td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-size:12px;font-weight:600;color:var(--ink-3);background:var(--soft)}
+th.l,td.l{text-align:left}
+tr:last-child td{border-bottom:0}
+#btnTbl .l{position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid var(--line)}
+#btnTbl th.l,#btnTbl .part td{background:var(--soft)}
+#btnTbl .part td{font-size:12px;font-weight:700;color:var(--ink-2);padding:7px 14px}
+#btnTbl .base td{font-weight:700;background:var(--blue-050)}
+#btnTbl .sumc{font-weight:700}
+#btnTbl .edge{border-right:1px solid var(--line)}
+.dim{color:#A3A9AF}
+.weekend{color:var(--bad)}
+.empty{padding:40px 20px;text-align:center;color:var(--ink-3)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:12px}
+.side .tbl{margin-top:0}
+.side th,.side td{padding:9px 10px}
+.go{font-weight:600;text-align:left}
+.go:hover{color:var(--blue-ink)}
+.legend{display:flex;align-items:center;gap:8px;margin:12px 2px 0;font-size:12px;color:var(--ink-3)}
+.legend i{flex:0 0 120px;height:10px;border-radius:5px;background:linear-gradient(90deg,#3FA6D3,#4DBE7D,#F7CF3C,#E03A2A)}
+.note{margin:12px 2px 0;font-size:13px;color:var(--ink-3)}
+.map{position:relative;margin:0 auto;border:1px solid var(--line);overflow:hidden;background:#fff}
+.map img{display:block;width:100%;height:auto}
+.map.dimmed img{filter:grayscale(1) contrast(.75) brightness(1.12)}
+.map canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.mark{position:absolute;border:1.5px solid rgba(26,26,26,.75);border-radius:4px}
+.mark b{position:absolute;right:-6px;top:-11px;min-width:22px;height:22px;padding:0 7px;border-radius:6px;background:#1A1A1A;color:#fff;font-size:12px;line-height:22px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(min-width:1000px){.grid{grid-template-columns:330px minmax(0,1fr)}.side{position:sticky;top:76px;align-self:start}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div class="top"><div class="in">
+  <h1 id="title">프로모션 클릭 데이터</h1>
+  <span class="status" id="status" role="status"></span>
+  <span class="sp"></span>
+  <form class="key" id="keyform" autocomplete="off">
+    <input type="password" id="key" placeholder="관리 키" aria-label="관리 키">
+    <button type="submit" class="btn pri" id="connect">열기</button>
+    <button type="button" class="btn" id="reload" hidden>새로고침</button>
+    <button type="button" class="btn" id="logout" hidden>닫기</button>
+  </form>
+</div></div>
+
+<div class="wrap">
+  <div class="locked" id="locked">
+    <div class="t">관리 키를 넣으면 열립니다</div>
+    윈터페스타 관리 화면에서 쓰던 키와 같습니다.
+  </div>
+
+  <div id="app" hidden>
+    <div class="bar period">
+      <input type="date" class="date" id="from" aria-label="시작 날짜"> ~
+      <input type="date" class="date" id="to" aria-label="끝 날짜">
+      <div class="tabs" id="quick">
+        <button class="tab" data-v="all">프로모션 기간</button>
+        <button class="tab" data-v="today">오늘</button>
+        <button class="tab" data-v="yesterday">어제</button>
+      </div>
+    </div>
+
+    <section>
+      <div class="bar">
+        <h2>버튼별 클릭</h2>
+        <div class="tabs" id="dev">
+          <button class="tab" data-v="">전체</button>
+          <button class="tab" data-v="pc">PC</button>
+          <button class="tab" data-v="m">모바일</button>
+        </div>
+      </div>
+      <p class="sum" id="sum"></p>
+      <div class="tbl"><table id="btnTbl"></table></div>
+    </section>
+
+    <section>
+      <div class="bar">
+        <h2>분포 지도</h2>
+        <div class="tabs" id="mdev">
+          <button class="tab" data-v="m">모바일</button>
+          <button class="tab" data-v="pc">PC</button>
+        </div>
+        <div class="tabs" id="kind">
+          <button class="tab" data-v="click">누른 자리</button>
+          <button class="tab" data-v="move">마우스가 지나간 자리</button>
+        </div>
+        <label class="check"><input type="checkbox" id="showNum" checked>버튼 클릭 수 표시</label>
+      </div>
+      <div class="grid">
+        <div class="side">
+          <div class="tbl"><table id="partTbl"></table></div>
+          <div class="legend">적음 <i></i> 많음</div>
+          <p class="note" id="mapNote"></p>
+        </div>
+        <div><div class="map dimmed" id="map"><img id="shot" alt="프로모션 페이지 전체 화면"><canvas id="heat"></canvas><div id="marks"></div></div></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var BASE = '/api/promo-click/admin', KEY_STORE = 'winter_admin_key';
+  var $ = function (s) { return document.querySelector(s); };
+  var key = '', info = null, layout = null, mapData = null, turn = 0;
+  var view = { from: '', to: '', dev: '', mdev: 'm', kind: 'click' };
+  try { key = sessionStorage.getItem(KEY_STORE) || ''; } catch (e) {}
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function num(n) { return n ? Number(n).toLocaleString('ko-KR') : '<span class="dim">0</span>'; }
+  function pct(n, all) { return all ? (n / all * 100).toFixed(n / all < 0.1 ? 1 : 0) + '%' : '<span class="dim">-</span>'; }
+  function status(t, bad) { $('#status').textContent = t || ''; $('#status').className = 'status' + (bad ? ' err' : ''); }
+  function addDay(d, n) { return new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10); }
+
+  function api(path, q) {
+    var qs = Object.keys(q).filter(function (k) { return q[k]; }).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+    return fetch(BASE + path + '?' + qs, { headers: { 'x-promo-admin-key': key }, cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (r.status === 401 || r.status === 403) { lock(d.message || '관리 키를 확인해 주세요.'); throw { auth: true }; }
+        if (!r.ok || !d.ok) throw new Error(d.message || '불러오지 못했습니다 (' + r.status + ')');
+        return d;
+      });
+    });
+  }
+  function lock(msg) {
+    key = ''; try { sessionStorage.removeItem(KEY_STORE); } catch (e) {}
+    $('#app').hidden = true; $('#locked').hidden = false; $('#logout').hidden = $('#reload').hidden = true;
+    $('#key').hidden = $('#connect').hidden = false; status(msg, !!msg);
+  }
+  function unlock() {
+    try { sessionStorage.setItem(KEY_STORE, key); } catch (e) {}
+    $('#app').hidden = false; $('#locked').hidden = true; $('#logout').hidden = $('#reload').hidden = false;
+    $('#key').hidden = $('#connect').hidden = true; $('#key').value = '';
+  }
+  function press(box, v) { [].forEach.call($(box).children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
+
+  /* ── 기간 ── */
+  function setRange(v) {
+    var t = info.today, p = info.page;
+    if (v === 'today') { view.from = view.to = t; }
+    else if (v === 'yesterday') { view.from = view.to = addDay(t, -1); }
+    else { view.from = p.from; view.to = p.to; }
+    paintRange();
+  }
+  function paintRange() {
+    var t = info.today, p = info.page, y = addDay(t, -1);
+    $('#from').value = view.from; $('#to').value = view.to;
+    press('#quick', view.from === p.from && view.to === p.to ? 'all' : view.from !== view.to ? '-' : view.from === t ? 'today' : view.from === y ? 'yesterday' : '-');
+    press('#dev', view.dev); press('#mdev', view.mdev); press('#kind', view.kind);
+  }
+
+  /* ── 버튼별 클릭 표 ── */
+  function loadTable() { return api('/data', { from: view.from, to: view.to, dev: view.dev }).then(function (d) { info = d; paintTable(d); }); }
+  function daysOf(d) {
+    var end = view.to < d.today ? view.to : d.today, out = [], x = view.from;
+    var has = d.days.map(function (r) { return r.day; });
+    for (var i = 0; x <= end && i < 62; i++, x = addDay(x, 1)) out.push(x);
+    return out.length > 45 || !out.length ? has : out;
+  }
+  function paintTable(d) {
+    $('#title').textContent = d.page.title + ' 클릭 데이터';
+    var days = daysOf(d), by = {}, sum = {}, dayPeople = {}, all = 0;
+    d.days.forEach(function (r) { dayPeople[r.day] = r.people; });
+    d.clicks.forEach(function (c) { by[c[1] + c[0]] = c[2]; sum[c[1]] = (sum[c[1]] || 0) + c[2]; all += c[2]; });
+    $('#sum').innerHTML = '<span>방문한 사람 <b>' + num(d.people) + '</b>명</span><span>버튼을 누른 사람 <b>' + num(d.pressedAny) + '</b>명 (' + pct(d.pressedAny, d.people) + ')</span><span>버튼 클릭 <b>' + num(all) + '</b>번</span>';
+    if (!d.people && !all) { $('#btnTbl').innerHTML = '<tbody><tr><td class="empty" style="text-align:center">이 기간에 모인 데이터가 없습니다.</td></tr></tbody>'; return; }
+    var week = '일월화수목금토';
+    var h = '<thead><tr><th class="l">버튼</th><th>클릭</th><th>누른 사람</th><th class="edge">방문한 사람 중</th>' + days.map(function (x) {
+      var w = new Date(x + 'T00:00:00Z').getUTCDay();
+      return '<th' + (w === 0 || w === 6 ? ' class="weekend"' : '') + '>' + +x.slice(5, 7) + '/' + +x.slice(8) + ' ' + week[w] + '</th>';
+    }).join('') + '</tr></thead><tbody>';
+    h += '<tr class="base"><td class="l">방문한 사람</td><td></td><td>' + num(d.people) + '</td><td class="edge"></td>' + days.map(function (x) { return '<td>' + num(dayPeople[x]) + '</td>'; }).join('') + '</tr>';
+    Object.keys(d.page.parts).forEach(function (p) {
+      var keys = Object.keys(d.page.buttons).filter(function (k) { return d.page.buttons[k][0] === p; });
+      if (!keys.length) return;
+      h += '<tr class="part"><td class="l">' + esc(d.page.parts[p]) + '</td><td colspan="' + (days.length + 3) + '"></td></tr>';
+      keys.forEach(function (k) {
+        h += '<tr><td class="l">' + esc(d.page.buttons[k][1]) + '</td><td class="sumc">' + num(sum[k]) + '</td><td>' + num(d.pressed[k]) + '</td><td class="edge">' + pct(d.pressed[k] || 0, d.people) + '</td>' + days.map(function (x) { return '<td>' + num(by[k + x]) + '</td>'; }).join('') + '</tr>';
+      });
+    });
+    $('#btnTbl').innerHTML = h + '</tbody>';
+  }
+
+  /* ── 분포 지도 ── */
+  function loadMap() {
+    var my = ++turn;
+    var need = layout ? Promise.resolve(layout) : fetch('/promo-click/' + info.page.id + '/layout.json').then(function (r) { return r.json(); });
+    return Promise.all([need, api('/map', { from: view.from, to: view.to, dev: view.mdev, kind: view.kind })]).then(function (a) {
+      if (my !== turn) return;                       // 그새 다른 것을 골랐으면 버린다
+      layout = a[0]; mapData = a[1]; paintMap();
+    });
+  }
+  function paintMap() {
+    var L = layout[view.mdev], d = mapData, map = $('#map'), src = '/promo-click/' + info.page.id + '/' + L.img;
+    map.style.maxWidth = (view.mdev === 'pc' ? 960 : 390) + 'px';
+    if ($('#shot').getAttribute('src') !== src) $('#shot').src = src;
+    $('#shot').width = L.w; $('#shot').height = L.h;
+    paintHeat(L, d.points, view.kind === 'move' ? 30 : 24);
+    paintMarks();
+
+    var share = {}, all = 0;
+    d.points.forEach(function (p) { share[p[0]] = (share[p[0]] || 0) + p[3]; all += p[3]; });
+    var move = view.kind === 'move';
+    $('#partTbl').innerHTML = '<thead><tr><th class="l">구역</th><th>본 사람</th>' + (move ? '<th>마우스 비율</th>' : '<th>버튼 클릭</th><th>그 밖의 곳</th>') + '</tr></thead><tbody>' +
+      Object.keys(info.page.parts).map(function (p) {
+        var c = d.parts[p] || {};
+        return '<tr><td class="l"><button class="go" data-p="' + p + '">' + esc(info.page.parts[p]) + '</button></td><td>' + (p === 'tabs' ? '<span class="dim">-</span>' : pct(d.seen[p] || 0, d.people)) + '</td>' +
+          (move ? '<td>' + pct(share[p] || 0, all) + '</td>' : '<td>' + num(c.button) + '</td><td>' + num(c.other) + '</td>') + '</tr>';
+      }).join('') + '</tbody>';
+    $('#mapNote').textContent = move && view.mdev === 'm' ? '모바일에는 마우스가 없습니다. 누른 자리로 봐 주세요.'
+      : !d.points.length ? '이 기간에 모인 데이터가 없습니다.'
+      : move ? '색이 진할수록 마우스가 오래 머문 자리입니다. 구역 이름을 누르면 그 자리로 갑니다.'
+      : '그 밖의 곳은 버튼이 아닌데 누른 자리입니다. 구역 이름을 누르면 그 자리로 갑니다.';
+  }
+  function paintMarks() {
+    var L = layout[view.mdev], show = $('#showNum').checked;
+    $('#marks').innerHTML = !show ? '' : Object.keys(L.buttons).map(function (k) {
+      var r = L.buttons[k];
+      return '<div class="mark" style="left:' + r[0] / L.w * 100 + '%;top:' + r[1] / L.h * 100 + '%;width:' + r[2] / L.w * 100 + '%;height:' + r[3] / L.h * 100 + '%"><b>' + Number(mapData.buttons[k] || 0).toLocaleString('ko-KR') + '</b></div>';
+    }).join('');
+  }
+  /* 점마다 둥글게 번지게 더한 뒤 많은 곳일수록 빨갛게. reach = 번지는 반지름(페이지 px) */
+  function paintHeat(L, points, reach) {
+    var k = view.mdev === 'pc' ? 0.4 : 0.8, W = Math.round(L.w * k), H = Math.round(L.h * k), R = Math.round(reach * k);
+    var c = $('#heat'), g = c.getContext('2d'), v = new Float32Array(W * H), i, x, y;
+    c.width = W; c.height = H;
+    var stamp = [];
+    for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) { var q = (x * x + y * y) / (R * R); if (q < 1) stamp.push([x, y, (1 - q) * (1 - q)]); }
+    points.forEach(function (p) {
+      var part = L.parts[p[0]]; if (!part) return;
+      var px = Math.round((view.mdev === 'pc' ? L.w / 2 + p[1] : p[1]) * k), py = Math.round((part[0] + p[2]) * k);
+      for (i = 0; i < stamp.length; i++) { x = px + stamp[i][0]; y = py + stamp[i][1]; if (x >= 0 && x < W && y >= 0 && y < H) v[y * W + x] += stamp[i][2] * p[3]; }
+    });
+    var max = 0; for (i = 0; i < v.length; i++) if (v[i] > max) max = v[i];
+    if (!max) return;
+    var stops = [[0, 63, 166, 211], [0.35, 77, 190, 125], [0.65, 247, 207, 60], [1, 224, 58, 42]], img = g.createImageData(W, H), o = img.data;
+    for (i = 0; i < v.length; i++) {
+      if (!v[i]) continue;
+      var t = Math.sqrt(v[i] / max), s = 1; while (s < 3 && t > stops[s][0]) s++;
+      var a = stops[s - 1], b = stops[s], f = (t - a[0]) / (b[0] - a[0]);
+      o[i * 4] = a[1] + (b[1] - a[1]) * f; o[i * 4 + 1] = a[2] + (b[2] - a[2]) * f; o[i * 4 + 2] = a[3] + (b[3] - a[3]) * f;
+      o[i * 4 + 3] = 255 * Math.min(0.85, t * 3) * (0.55 + 0.45 * t);
+    }
+    g.putImageData(img, 0, 0);
+  }
+
+  /* ── 움직임 ── */
+  function fail(e) { if (!(e && e.auth)) status((e && e.message) || '불러오지 못했습니다.', true); }
+  function load(what) {
+    status('불러오는 중');
+    paintRange();
+    return Promise.all([what !== 'map' && loadTable(), what !== 'table' && loadMap()]).then(function () { status(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 기준'); });
+  }
+  function enter() {
+    status('여는 중');
+    return api('/data', { from: '2999-01-01' }).then(function (d) {      // 날짜 기본값을 정하려고 페이지 정보만 먼저
+      info = d; unlock();
+      setRange(d.today < d.page.from ? 'today' : 'all');
+      return load();
+    });
+  }
+  function pick(box, name, what) {
+    $(box).addEventListener('click', function (e) {
+      var b = e.target.closest('.tab'); if (!b) return;
+      view[name] = b.getAttribute('data-v'); load(what).catch(fail);
+    });
+  }
+  pick('#dev', 'dev', 'table'); pick('#mdev', 'mdev', 'map'); pick('#kind', 'kind', 'map');
+  $('#quick').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) { setRange(b.getAttribute('data-v')); load().catch(fail); } });
+  ['from', 'to'].forEach(function (id) {
+    $('#' + id).addEventListener('change', function () {
+      if (!this.value) return paintRange();
+      view[id] = this.value;
+      if (view.from > view.to) view[id === 'from' ? 'to' : 'from'] = this.value;
+      load().catch(fail);
+    });
+  });
+  $('#showNum').addEventListener('change', function () { if (mapData) paintMarks(); });
+  $('#partTbl').addEventListener('click', function (e) {
+    var b = e.target.closest('.go'); if (!b) return;
+    var L = layout[view.mdev], r = $('#map').getBoundingClientRect();
+    window.scrollTo({ top: window.pageYOffset + r.top + L.parts[b.getAttribute('data-p')][0] / L.h * r.height - 76, behavior: 'smooth' });
+  });
+  $('#keyform').addEventListener('submit', function (e) { e.preventDefault(); key = $('#key').value.trim(); if (key) enter().catch(fail); });
+  $('#reload').addEventListener('click', function () { load().catch(fail); });
+  $('#logout').addEventListener('click', function () { lock(''); });
+  if (key) enter().catch(fail);
+})();
+</script>
+</body>
+</html>
