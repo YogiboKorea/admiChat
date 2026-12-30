@@ -9,6 +9,9 @@
 //  · 회원 아이디와 IP 는 저장하지 않는다. v 는 브라우저마다 만든 임의의 값이다.
 //  · 위치 : PC 는 가운데에서 몇 px(왼쪽이 -), 모바일은 화면 폭을 390 으로 본 px. 세로는 구역 맨 위에서 몇 px.
 //    버튼은 '버튼 안 어디쯤'(0~1)으로 받아 지도 그림의 그 버튼 위로 옮겨 적는다 (화면 폭이 달라도 어긋나지 않게).
+//  · 상품 분류(탭 7개 + 상품)는 상품이 늘 바뀌어서 화면 그림을 쓰지 않는다. 클릭에 '탭-상품번호'(item)와 상품 칸 안 어디쯤인지를 남기고
+//    (x 0~1000 = 가로, y 0~1000 = 사진 · 1000~2000 = 이름과 가격), 관리 화면이 상품 목록을 그려 그 위에 얹는다.
+//    상품 이름·사진·순서는 상품 파일(goods.url)을 읽어 promoClickGoods 에 둔다. 마우스는 구역을 g1~g7(탭)로 해서 같은 곳에 쌓는다.
 //  · 다음 프로모션에도 쓰려면 PAGES 에 하나 더 넣고, 페이지 스크립트의 PAGE 와
 //    public/promo-click/<페이지>/ (화면 그림 pc.webp · m.webp 와 layout.json)를 맞추면 된다.
 // ================================================================
@@ -16,10 +19,13 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const axios = require('axios');
+const cheerio = require('cheerio');
 
 const CLICKS = 'promoClicks';
 const PEOPLE = 'promoClickPeople';
 const MOVES = 'promoClickMoves';
+const GOODS = 'promoClickGoods';
 const CELL = 20;                       // 마우스 분포 한 칸(px). 페이지 스크립트와 같아야 한다
 
 const PAGES = {
@@ -29,7 +35,7 @@ const PAGES = {
     to: '2027-01-17',
     parts: {
       kv: '메인 비주얼', tabs: '탭바', benefit: '혜택 5가지', saju: '사주 메이트', coupon: '요기복 쿠폰',
-      online: '온라인 단독', set: '추천 조합', charm: '행운 부적 키링', new: '신규 회원 · 매장', foot: '하단 유의사항',
+      online: '온라인 단독', set: '추천 조합', charm: '행운 부적 키링', new: '신규 회원 · 매장', foot: '하단 유의사항', goods: '상품 분류',
     },
     buttons: {                         // 버튼 이름표(페이지의 data-link 등) → [구역, 화면에 보일 이름]
       'tab-saju': ['tabs', '탭 : 2027 사주 보기'],
@@ -50,7 +56,16 @@ const PAGES = {
       'set-3': ['set', '맥스 프리미엄 + 롤 맥스 프리미엄'],
       'new-member': ['new', '신규 회원 혜택 받기'],
       store: ['new', '매장 찾기'],
+      'gtab-1': ['goods', '탭 : 온라인 단독 특가'],
+      'gtab-2': ['goods', '탭 : 소파'],
+      'gtab-3': ['goods', '탭 : 바디필로우'],
+      'gtab-4': ['goods', '탭 : 리빙'],
+      'gtab-5': ['goods', '탭 : 캐릭터 인형'],
+      'gtab-6': ['goods', '탭 : 커버'],
+      'gtab-7': ['goods', '탭 : 리필 비즈'],
+      'goods-item': ['goods', '상품 (모두 합쳐서)'],
     },
+    goods: { url: 'https://yogibo.kr/event/yogibo/2027/goods/1_promotion.html', tabs: 7 },
   },
 };
 const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -66,6 +81,22 @@ function onButton(id, dev, key, fx, fy) {
   const box = map && key ? map.buttons[key] : null;
   if (!box || !Number.isFinite(fx) || !Number.isFinite(fy) || fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
   return [box[0] + box[2] * fx - (dev === 'pc' ? map.w / 2 : 0), box[1] + box[3] * fy - map.parts[PAGES[id].buttons[key][0]][0]];
+}
+// 상품 파일에서 탭마다 [상품번호, 이름, 사진] 을 화면에 놓인 순서대로
+function readGoods(html, tabs) {
+  const $ = cheerio.load(html), out = [];
+  for (let n = 1; n <= tabs; n++) {
+    const box = $('#content-' + n), items = [], had = new Set();
+    box.find('li.goods_list').each((i, li) => {
+      const no = (/^anchorBoxId_(\d{1,8})$/.exec($(li).attr('id') || '') || [])[1], pic = $(li).find('img.goods_info_prd').first();
+      if (!no || had.has(no)) return;
+      had.add(no);
+      const src = String(pic.attr('src') || '').replace(/^\/\//, 'https://').replace(/^\/(?!\/)/, 'https://yogibo.kr/');
+      items.push([no, String(pic.attr('alt') || '').trim().slice(0, 80) || '상품 ' + no, /^https:\/\//.test(src) ? src : '']);
+    });
+    out.push({ n, cols: box.find('ul.yogiboGrid3').length ? 3 : 2, items });
+  }
+  return out;
 }
 const kstDay = (t = Date.now()) => new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -110,6 +141,8 @@ function keyEq(given, expected) {
   const a = Buffer.from(String(given)), b = Buffer.from(String(expected));
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+const itemOk = (page, item) => !!page.goods && typeof item === 'string' && /^[1-9]-\d{1,8}$/.test(item) && +item[0] <= page.goods.tabs;
 
 async function mount(app, deps) {
   const { getDb } = deps;
@@ -171,8 +204,19 @@ async function mount(app, deps) {
       jobs.push(upsert(PEOPLE, `${b.p}|${day}|${v}`, change));
     }
 
+    // 상품 분류 클릭 : ['goods', 'gtab-탭' | 'goods-item' | '', x, y, 칸 안 가로 0~1, 세로 0~2, '탭-상품번호']
+    if (Array.isArray(b.c) && b.c[0] === 'goods' && page.goods) {
+      const item = b.c[1] === 'goods-item' && itemOk(page, b.c[6]) ? b.c[6] : '';
+      const key = item ? 'goods-item' : own(page.buttons, b.c[1]) && /^gtab-/.test(b.c[1]) ? b.c[1] : '';
+      const [x, y] = item ? [b.c[4] * 1000, b.c[5] * 1000] : [0, 0];
+      const spot = Number.isFinite(b.c[2]) && Number.isFinite(b.c[3]) ? `${Math.floor(b.c[2] / 40)}:${Math.floor(b.c[3] / 40)}` : '';
+      if ((key || spot) && Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1000 && y >= 0 && y <= 2000 && fresh(`${b.p}|${day}|${v}|${item || key || 'goods:' + spot}`)) {
+        jobs.push(col(CLICKS).insertOne({ page: b.p, day, at: new Date(), dev, sec: 'goods', key, ...(item && { item }), x: Math.round(x), y: Math.round(y), v }));
+      }
+    }
+
     // 클릭 : [구역, 버튼, x, y, 버튼 안 가로 0~1, 세로 0~1]
-    if (Array.isArray(b.c)) {
+    else if (Array.isArray(b.c)) {
       const key = own(page.buttons, b.c[1]) ? b.c[1] : '';
       const sec = key ? page.buttons[key][0] : b.c[0];
       const [x, y] = onButton(b.p, dev, key, b.c[4], b.c[5]) || [b.c[2], b.c[3]];
@@ -184,10 +228,16 @@ async function mount(app, deps) {
       }
     }
 
-    // 마우스 : { '구역,가로칸,세로칸': 횟수 }
+    // 마우스 : { '구역,가로칸,세로칸': 횟수 } · 상품은 { 'goods,탭-상품번호,가로 0~9,세로 0~19': 횟수 }
     if (dev === 'pc' && b.m && typeof b.m === 'object') {
       const add = {};
       for (const [k, n] of Object.entries(b.m).slice(0, 2500)) {
+        const g = /^goods,(\d-\d{1,8}),(\d),(1?\d)$/.exec(k);
+        if (g && n > 0 && itemOk(page, g[1])) {
+          const sec = 'g' + g[1][0];
+          (add[sec] = add[sec] || {})[`n.${g[1].slice(2)}_${+g[2]}_${+g[3]}`] = Math.min(Math.floor(n), 2000);
+          continue;
+        }
         const m = /^([a-z]+),(-?\d{1,3}),(\d{1,3})$/.exec(k);
         if (!m || !own(page.parts, m[1]) || !(n > 0) || Math.abs(+m[2]) > 100 || +m[3] > 250) continue;
         (add[m[1]] = add[m[1]] || {})[`n.${+m[2]}_${+m[3]}`] = Math.min(Math.floor(n), 2000);
@@ -262,25 +312,72 @@ async function mount(app, deps) {
       run(CLICKS, [{ $match: m }, { $group: { _id: { s: '$sec', b: { $ne: ['$key', ''] } }, n: { $sum: 1 } } }]),
       run(CLICKS, [{ $match: { ...m, key: { $ne: '' } } }, { $group: { _id: '$key', n: { $sum: 1 } } }]),
     ]);
-    let points;
+    let points, goodsMoves = 0;                       // 상품 분류는 지도 그림에 없어서 점 대신 합계만
     if (req.query.kind === 'move') {
       const sum = new Map();
       if (m.dev === 'pc') {
         for await (const d of col(MOVES).find(match)) {
+          if (/^g\d$/.test(d.sec)) { for (const k of Object.keys(d.n || {})) goodsMoves += d.n[k]; continue; }
           for (const k of Object.keys(d.n || {})) sum.set(d.sec + '_' + k, (sum.get(d.sec + '_' + k) || 0) + d.n[k]);
         }
       }
       points = [...sum].map(([k, n]) => { const [s, x, y] = k.split('_'); return [s, +x * CELL + CELL / 2, +y * CELL + CELL / 2, n]; });
     } else {
-      points = (await run(CLICKS, [{ $match: m }, { $group: { _id: { s: '$sec', x: cut('x'), y: cut('y') }, n: { $sum: 1 } } }]))
+      points = (await run(CLICKS, [{ $match: { ...m, sec: { $ne: 'goods' } } }, { $group: { _id: { s: '$sec', x: cut('x'), y: cut('y') }, n: { $sum: 1 } } }]))
         .map(p => [p._id.s, p._id.x * 6 + 3, p._id.y * 6 + 3, p.n]);
     }
     const parts = {};
     for (const r of bySec) { const p = parts[r._id.s] = parts[r._id.s] || { button: 0, other: 0 }; p[r._id.b ? 'button' : 'other'] += r.n; }
-    return { people, seen: toMap(seen), parts, buttons: toMap(byKey), points };
+    return { people, seen: toMap(seen), parts, buttons: toMap(byKey), points, goodsMoves };
+  }));
+
+  /* ── 상품 분류 : 상품 이름·사진·순서 + 상품마다 날짜별 클릭 + 고른 탭의 점들 ── */
+  const goodsAt = {};                  // 페이지마다 마지막으로 읽어 본 시각
+  async function goodsOf(id, page) {
+    const saved = await col(GOODS).findOne({ _id: id });
+    // 프로모션이 끝나면 상품 파일이 다른 내용으로 바뀔 수 있어 마지막에 읽은 것을 그대로 쓴다
+    if ((saved && kstDay() > page.to) || Date.now() - (goodsAt[id] || 0) < 10 * 60 * 1000) return saved;
+    goodsAt[id] = Date.now();
+    try {
+      const { data } = await axios.get(page.goods.url, { timeout: 15000, responseType: 'text', maxContentLength: 10 * 1024 * 1024 });
+      const tabs = readGoods(data, page.goods.tabs);
+      if (!tabs.some(t => t.items.length)) throw new Error('상품이 하나도 없음');
+      const names = { ...(saved && saved.names) };        // 목록에서 빠진 상품도 이름은 남긴다
+      for (const t of tabs) for (const [no, name, img] of t.items) names[no] = [name, img];
+      await col(GOODS).updateOne({ _id: id }, { $set: { tabs, names, at: new Date() } }, { upsert: true });
+      return { tabs, names };
+    } catch (e) {
+      goodsAt[id] = Date.now() - 9 * 60 * 1000;           // 1분 뒤에 다시
+      console.warn('⚠️ [프로모션 클릭] 상품 파일을 못 읽음 — 전에 읽은 목록을 씁니다:', e.message);
+      return saved;
+    }
+  }
+  app.get('/api/promo-click/admin/goods', guard, reply(async ({ id, page, match, byDev }, req) => {
+    if (!page.goods) return { tabs: [] };
+    const tab = Math.min(Math.max(parseInt(req.query.tab, 10) || 1, 1), page.goods.tabs), mine = { ...byDev, item: { $exists: true } };
+    const cut = f => ({ $floor: { $divide: ['$' + f, 40] } });
+    const [list, clicks, pressed, points] = await Promise.all([
+      goodsOf(id, page),
+      run(CLICKS, [{ $match: mine }, { $group: { _id: { d: '$day', i: '$item' }, n: { $sum: 1 } } }]),
+      run(CLICKS, [{ $match: mine }, { $group: { _id: { i: '$item', v: '$v' } } }, { $group: { _id: '$_id.i', n: { $sum: 1 } } }]),
+      req.query.kind === 'move'
+        ? col(MOVES).find({ ...match, sec: 'g' + tab }).toArray().then(docs => {
+          const sum = new Map();
+          for (const d of docs) for (const k of Object.keys(d.n || {})) sum.set(k, (sum.get(k) || 0) + d.n[k]);
+          return [...sum].map(([k, n]) => { const [no, x, y] = k.split('_'); return [no, (+x + 0.5) / 10, (+y + 0.5) / 10, n]; });
+        })
+        : run(CLICKS, [{ $match: { ...byDev, item: { $regex: '^' + tab + '-' } } }, { $group: { _id: { i: '$item', x: cut('x'), y: cut('y') }, n: { $sum: 1 } } }])
+          .then(rows => rows.map(p => [p._id.i.slice(2), Math.min((p._id.x * 40 + 20) / 1000, 1), Math.min((p._id.y * 40 + 20) / 1000, 2), p.n])),
+    ]);
+    return {
+      today: kstDay(), tab,
+      tabs: list ? list.tabs : Array.from({ length: page.goods.tabs }, (_, i) => ({ n: i + 1, cols: 3, items: [] })),
+      names: list ? list.names : {},
+      clicks: clicks.map(c => [c._id.d, c._id.i, c.n]), pressed: toMap(pressed), points,
+    };
   }));
 }
 
 module.exports = { mount, PAGES };
 // 시험용
-module.exports.__internals = { CLICKS, PEOPLE, MOVES, kstDay, fresh, recent, hits };
+module.exports.__internals = { CLICKS, PEOPLE, MOVES, GOODS, readGoods, kstDay, fresh, recent, hits };

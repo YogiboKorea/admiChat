@@ -55,12 +55,12 @@ th,td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--line);whit
 th{font-size:12px;font-weight:600;color:var(--ink-3);background:var(--soft)}
 th.l,td.l{text-align:left}
 tr:last-child td{border-bottom:0}
-#btnTbl .l{position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid var(--line)}
-#btnTbl th.l,#btnTbl .part td{background:var(--soft)}
+#btnTbl .l,#itemTbl .l{position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid var(--line)}
+#btnTbl th.l,#itemTbl th.l,#btnTbl .part td{background:var(--soft)}
 #btnTbl .part td{font-size:12px;font-weight:700;color:var(--ink-2);padding:7px 14px}
 #btnTbl .base td{font-weight:700;background:var(--blue-050)}
-#btnTbl .sumc{font-weight:700}
-#btnTbl .edge{border-right:1px solid var(--line)}
+#btnTbl .sumc,#itemTbl .sumc{font-weight:700}
+#btnTbl .edge,#itemTbl .edge{border-right:1px solid var(--line)}
 .dim{color:#A3A9AF}
 .weekend{color:var(--bad)}
 .empty{padding:40px 20px;text-align:center;color:var(--ink-3)}
@@ -79,6 +79,26 @@ tr:last-child td{border-bottom:0}
 .map canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mark{position:absolute;border:1.5px solid rgba(26,26,26,.75);border-radius:4px}
 .mark b{position:absolute;right:-6px;top:-11px;min-width:22px;height:22px;padding:0 7px;border-radius:6px;background:#1A1A1A;color:#fff;font-size:12px;line-height:22px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar + .bar{margin-top:12px}
+#gtab .tab b{margin-left:4px;font-weight:700;font-variant-numeric:tabular-nums}
+#itemBox{max-height:460px;overflow:auto}
+#itemTbl thead th{position:sticky;top:0;z-index:3}
+#itemTbl thead th.l{z-index:4}
+#itemTbl td.l{padding:6px 14px}
+.prod{display:flex;align-items:center;gap:10px;font-weight:600;text-align:left}
+.prod:hover{color:var(--blue-ink)}
+.prod span{max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.prod img,.prod i{flex:0 0 36px;width:36px;height:36px;border-radius:6px;object-fit:cover;background:var(--soft)}
+.goods{position:relative;max-width:760px;margin:20px auto 0}
+.goods ul{display:grid;gap:24px 10px;margin:0;padding:0;list-style:none}
+.goods li{position:relative;min-width:0;scroll-margin-top:76px}
+.goods li .pic{aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--soft)}
+.goods li img{display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(.75) brightness(1.12)}
+.goods li p{height:64px;margin:0;padding-top:10px;font-size:13px;line-height:18px;font-weight:600;color:var(--ink-2);overflow:hidden}
+.goods li b{position:absolute;z-index:2;right:8px;top:8px;min-width:26px;height:24px;padding:0 8px;border-radius:6px;background:#1A1A1A;color:#fff;font-size:12px;line-height:24px;text-align:center;font-variant-numeric:tabular-nums}
+.goods li.on .pic{outline:3px solid var(--blue);outline-offset:2px}
+.goods canvas{position:absolute;left:0;top:0;width:100%;height:100%;z-index:1;pointer-events:none}
+@media(max-width:600px){.prod span{max-width:130px}}
 @media(min-width:1000px){.grid{grid-template-columns:330px minmax(0,1fr)}.side{position:sticky;top:76px;align-self:start}}
 [hidden]{display:none!important}
 </style>
@@ -149,6 +169,30 @@ tr:last-child td{border-bottom:0}
         <div><div class="map dimmed" id="map"><img id="shot" alt="프로모션 페이지 전체 화면"><canvas id="heat"></canvas><div id="marks"></div></div></div>
       </div>
     </section>
+
+    <section id="goodsSec">
+      <div class="bar">
+        <h2>상품 분류</h2>
+        <div class="tabs" id="gdev">
+          <button class="tab" data-v="">전체</button>
+          <button class="tab" data-v="pc">PC</button>
+          <button class="tab" data-v="m">모바일</button>
+        </div>
+      </div>
+      <div class="bar"><div class="tabs" id="gtab"></div></div>
+      <div class="tbl" id="itemBox"><table id="itemTbl"></table></div>
+      <div class="bar" style="margin-top:28px">
+        <h2 id="gmapTitle">분포 지도</h2>
+        <div class="tabs" id="gkind">
+          <button class="tab" data-v="click">누른 자리</button>
+          <button class="tab" data-v="move">마우스가 지나간 자리</button>
+        </div>
+        <label class="check"><input type="checkbox" id="gshowNum" checked>상품 클릭 수 표시</label>
+      </div>
+      <div class="legend">적음 <i></i> 많음</div>
+      <p class="note" id="gNote"></p>
+      <div class="goods" id="goods"><ul id="goodsList"></ul><canvas id="gheat"></canvas></div>
+    </section>
   </div>
 </div>
 
@@ -157,8 +201,8 @@ tr:last-child td{border-bottom:0}
   'use strict';
   var BASE = '/api/promo-click/admin', KEY_STORE = 'winter_admin_key';
   var $ = function (s) { return document.querySelector(s); };
-  var key = '', info = null, layout = null, mapData = null, turn = 0;
-  var view = { from: '', to: '', dev: '', mdev: 'm', kind: 'click' };
+  var key = '', info = null, layout = null, mapData = null, turn = 0, goods = null, gturn = 0;
+  var view = { from: '', to: '', dev: '', mdev: 'm', kind: 'click', gdev: '', gkind: 'click', gtab: '1' };
   try { key = sessionStorage.getItem(KEY_STORE) || ''; } catch (e) {}
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -202,6 +246,7 @@ tr:last-child td{border-bottom:0}
     $('#from').value = view.from; $('#to').value = view.to;
     press('#quick', view.from === p.from && view.to === p.to ? 'all' : view.from !== view.to ? '-' : view.from === t ? 'today' : view.from === y ? 'yesterday' : '-');
     press('#dev', view.dev); press('#mdev', view.mdev); press('#kind', view.kind);
+    press('#gdev', view.gdev); press('#gkind', view.gkind); press('#gtab', view.gtab);
   }
 
   /* ── 버튼별 클릭 표 ── */
@@ -212,6 +257,12 @@ tr:last-child td{border-bottom:0}
     for (var i = 0; x <= end && i < 62; i++, x = addDay(x, 1)) out.push(x);
     return out.length > 45 || !out.length ? has : out;
   }
+  function dayHeads(days) {
+    return days.map(function (x) {
+      var w = new Date(x + 'T00:00:00Z').getUTCDay();
+      return '<th' + (w === 0 || w === 6 ? ' class="weekend"' : '') + '>' + +x.slice(5, 7) + '/' + +x.slice(8) + ' ' + '일월화수목금토'[w] + '</th>';
+    }).join('');
+  }
   function paintTable(d) {
     $('#title').textContent = d.page.title + ' 클릭 데이터';
     var days = daysOf(d), by = {}, sum = {}, dayPeople = {}, all = 0;
@@ -219,11 +270,7 @@ tr:last-child td{border-bottom:0}
     d.clicks.forEach(function (c) { by[c[1] + c[0]] = c[2]; sum[c[1]] = (sum[c[1]] || 0) + c[2]; all += c[2]; });
     $('#sum').innerHTML = '<span>방문한 사람 <b>' + num(d.people) + '</b>명</span><span>버튼을 누른 사람 <b>' + num(d.pressedAny) + '</b>명 (' + pct(d.pressedAny, d.people) + ')</span><span>버튼 클릭 <b>' + num(all) + '</b>번</span>';
     if (!d.people && !all) { $('#btnTbl').innerHTML = '<tbody><tr><td class="empty" style="text-align:center">이 기간에 모인 데이터가 없습니다.</td></tr></tbody>'; return; }
-    var week = '일월화수목금토';
-    var h = '<thead><tr><th class="l">버튼</th><th>클릭</th><th>누른 사람</th><th class="edge">방문한 사람 중</th>' + days.map(function (x) {
-      var w = new Date(x + 'T00:00:00Z').getUTCDay();
-      return '<th' + (w === 0 || w === 6 ? ' class="weekend"' : '') + '>' + +x.slice(5, 7) + '/' + +x.slice(8) + ' ' + week[w] + '</th>';
-    }).join('') + '</tr></thead><tbody>';
+    var h = '<thead><tr><th class="l">버튼</th><th>클릭</th><th>누른 사람</th><th class="edge">방문한 사람 중</th>' + dayHeads(days) + '</tr></thead><tbody>';
     h += '<tr class="base"><td class="l">방문한 사람</td><td></td><td>' + num(d.people) + '</td><td class="edge"></td>' + days.map(function (x) { return '<td>' + num(dayPeople[x]) + '</td>'; }).join('') + '</tr>';
     Object.keys(d.page.parts).forEach(function (p) {
       var keys = Object.keys(d.page.buttons).filter(function (k) { return d.page.buttons[k][0] === p; });
@@ -255,6 +302,7 @@ tr:last-child td{border-bottom:0}
 
     var share = {}, all = 0;
     d.points.forEach(function (p) { share[p[0]] = (share[p[0]] || 0) + p[3]; all += p[3]; });
+    if (d.goodsMoves) { share.goods = d.goodsMoves; all += d.goodsMoves; }
     var move = view.kind === 'move';
     $('#partTbl').innerHTML = '<thead><tr><th class="l">구역</th><th>본 사람</th>' + (move ? '<th>마우스 비율</th>' : '<th>버튼 클릭</th><th>그 밖의 곳</th>') + '</tr></thead><tbody>' +
       Object.keys(info.page.parts).map(function (p) {
@@ -276,15 +324,19 @@ tr:last-child td{border-bottom:0}
   }
   /* 점마다 둥글게 번지게 더한 뒤 많은 곳일수록 빨갛게. reach = 번지는 반지름(페이지 px) */
   function paintHeat(L, points, reach) {
-    var k = view.mdev === 'pc' ? 0.4 : 0.8, W = Math.round(L.w * k), H = Math.round(L.h * k), R = Math.round(reach * k);
-    var c = $('#heat'), g = c.getContext('2d'), v = new Float32Array(W * H), i, x, y;
+    var pc = view.mdev === 'pc', at = [];
+    points.forEach(function (p) { var part = L.parts[p[0]]; if (part) at.push([pc ? L.w / 2 + p[1] : p[1], part[0] + p[2], p[3]]); });
+    heat($('#heat'), L.w, L.h, pc ? 0.4 : 0.8, at, reach);
+  }
+  function heat(c, w, h, k, at, reach) {
+    var W = Math.round(w * k), H = Math.round(h * k), R = Math.round(reach * k);
+    var g = c.getContext('2d'), v = new Float32Array(W * H), i, x, y;
     c.width = W; c.height = H;
     var stamp = [];
     for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) { var q = (x * x + y * y) / (R * R); if (q < 1) stamp.push([x, y, (1 - q) * (1 - q)]); }
-    points.forEach(function (p) {
-      var part = L.parts[p[0]]; if (!part) return;
-      var px = Math.round((view.mdev === 'pc' ? L.w / 2 + p[1] : p[1]) * k), py = Math.round((part[0] + p[2]) * k);
-      for (i = 0; i < stamp.length; i++) { x = px + stamp[i][0]; y = py + stamp[i][1]; if (x >= 0 && x < W && y >= 0 && y < H) v[y * W + x] += stamp[i][2] * p[3]; }
+    at.forEach(function (p) {
+      var px = Math.round(p[0] * k), py = Math.round(p[1] * k);
+      for (i = 0; i < stamp.length; i++) { x = px + stamp[i][0]; y = py + stamp[i][1]; if (x >= 0 && x < W && y >= 0 && y < H) v[y * W + x] += stamp[i][2] * p[2]; }
     });
     var max = 0; for (i = 0; i < v.length; i++) if (v[i] > max) max = v[i];
     if (!max) return;
@@ -299,12 +351,64 @@ tr:last-child td{border-bottom:0}
     g.putImageData(img, 0, 0);
   }
 
+  /* ── 상품 분류 : 상품마다 날짜별 클릭 + 상품 목록 위의 분포 ── */
+  function loadGoods() {
+    var my = ++gturn;
+    return api('/goods', { from: view.from, to: view.to, dev: view.gdev, kind: view.gkind, tab: view.gtab }).then(function (d) {
+      if (my !== gturn) return;
+      goods = d; paintGoods();
+    });
+  }
+  function tabName(n) { return String((info.page.buttons['gtab-' + n] || ['', '분류 ' + n])[1]).replace(/^탭 : /, ''); }
+  function nameOf(no) { return (goods.names[no] || ['상품 ' + no, '']); }
+  function paintGoods() {
+    var d = goods, sum = {}, by = {}, tabSum = {};
+    $('#goodsSec').hidden = !d.tabs.length; if (!d.tabs.length) return;
+    d.clicks.forEach(function (c) { sum[c[1]] = (sum[c[1]] || 0) + c[2]; by[c[1] + '|' + c[0]] = c[2]; tabSum[c[1][0]] = (tabSum[c[1][0]] || 0) + c[2]; });
+    $('#gtab').innerHTML = d.tabs.map(function (t) { return '<button class="tab" data-v="' + t.n + '">' + esc(tabName(t.n)) + '<b>' + Number(tabSum[t.n] || 0).toLocaleString('ko-KR') + '</b></button>'; }).join('');
+    press('#gtab', view.gtab);
+    var tab = d.tabs[view.gtab - 1], here = tab.items.map(function (p) { return p[0]; });
+    // 표 : 많이 누른 상품부터. 목록에서 빠진 상품도 눌린 적이 있으면 보인다
+    var all = here.concat(Object.keys(sum).filter(function (k) { return k[0] === view.gtab && here.indexOf(k.slice(2)) < 0; }).map(function (k) { return k.slice(2); }));
+    all = all.map(function (no, i) { return [no, sum[view.gtab + '-' + no] || 0, i]; }).sort(function (a, b) { return b[1] - a[1] || a[2] - b[2]; });
+    var days = daysOf({ today: d.today, days: [] });
+    if (!days.length) days = d.clicks.map(function (c) { return c[0]; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
+    $('#itemTbl').innerHTML = !all.length ? '<tbody><tr><td class="empty" style="text-align:center">상품 목록을 아직 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</td></tr></tbody>' :
+      '<thead><tr><th class="l">상품</th><th>클릭</th><th class="edge">누른 사람</th>' + dayHeads(days) + '</tr></thead><tbody>' + all.map(function (r) {
+        var id = view.gtab + '-' + r[0], p = nameOf(r[0]);
+        return '<tr><td class="l"><button class="prod" data-no="' + esc(r[0]) + '" title="' + esc(p[0]) + '">' + (p[1] ? '<img src="' + esc(p[1]) + '" alt="" loading="lazy">' : '<i></i>') + '<span>' + esc(p[0]) + '</span></button></td><td class="sumc">' + num(r[1]) + '</td><td class="edge">' + num(d.pressed[id]) + '</td>' +
+          days.map(function (x) { return '<td>' + num(by[id + '|' + x]) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '</tbody>';
+    // 지도
+    $('#gmapTitle').textContent = tabName(view.gtab) + ' 분포 지도';
+    $('#goodsList').style.gridTemplateColumns = 'repeat(' + tab.cols + ',minmax(0,1fr))';
+    $('#goodsList').innerHTML = tab.items.map(function (p) {
+      return '<li data-no="' + esc(p[0]) + '"><div class="pic">' + (p[2] ? '<img src="' + esc(p[2]) + '" alt="" loading="lazy">' : '') + '</div><p>' + esc(p[1]) + '</p><b>' + Number(sum[view.gtab + '-' + p[0]] || 0).toLocaleString('ko-KR') + '</b></li>';
+    }).join('');
+    $('#gNote').textContent = view.gkind === 'move' && view.gdev === 'm' ? '모바일에는 마우스가 없습니다. 누른 자리로 봐 주세요.'
+      : !d.points.length ? '이 기간에 모인 데이터가 없습니다.'
+      : (view.gkind === 'move' ? '색이 진할수록 마우스가 오래 머문 자리입니다. PC에서만 모입니다.' : '색이 진할수록 많이 누른 자리입니다.') + ' 표에서 상품을 누르면 그 상품으로 갑니다.';
+    paintGoodsNum(); paintGoodsHeat();
+  }
+  function paintGoodsNum() { [].forEach.call(document.querySelectorAll('#goodsList b'), function (b) { b.hidden = !$('#gshowNum').checked; }); }
+  function paintGoodsHeat() {
+    var box = $('#goods'), w = box.clientWidth, h = $('#goodsList').offsetHeight, at = [], spot = {};
+    if (!goods || !w || !h) return;
+    [].forEach.call($('#goodsList').children, function (li) { var pic = li.firstChild; spot[li.getAttribute('data-no')] = [li.offsetLeft, li.offsetTop, li.offsetWidth, pic.offsetHeight, li.offsetHeight - pic.offsetHeight]; });
+    if (!(view.gkind === 'move' && view.gdev === 'm')) goods.points.forEach(function (p) {
+      var s = spot[p[0]]; if (!s) return;
+      at.push([s[0] + s[2] * p[1], s[1] + (p[2] <= 1 ? s[3] * p[2] : s[3] + s[4] * (p[2] - 1)), p[3]]);
+    });
+    heat($('#gheat'), w, h, 0.5, at, view.gkind === 'move' ? 26 : 22);
+  }
+
   /* ── 움직임 ── */
   function fail(e) { if (!(e && e.auth)) status((e && e.message) || '불러오지 못했습니다.', true); }
   function load(what) {
     status('불러오는 중');
     paintRange();
-    return Promise.all([what !== 'map' && loadTable(), what !== 'table' && loadMap()]).then(function () { status(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 기준'); });
+    var all = !what;
+    return Promise.all([(all || what === 'table') && loadTable(), (all || what === 'map') && loadMap(), (all || what === 'goods') && loadGoods()]).then(function () { status(new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) + ' 기준'); });
   }
   function enter() {
     status('여는 중');
@@ -321,6 +425,14 @@ tr:last-child td{border-bottom:0}
     });
   }
   pick('#dev', 'dev', 'table'); pick('#mdev', 'mdev', 'map'); pick('#kind', 'kind', 'map');
+  pick('#gdev', 'gdev', 'goods'); pick('#gkind', 'gkind', 'goods'); pick('#gtab', 'gtab', 'goods');
+  $('#gshowNum').addEventListener('change', paintGoodsNum);
+  $('#itemTbl').addEventListener('click', function (e) {
+    var b = e.target.closest('.prod'), li = b && document.querySelector('#goodsList [data-no="' + b.getAttribute('data-no') + '"]'); if (!li) return;
+    [].forEach.call(document.querySelectorAll('#goodsList .on'), function (x) { x.classList.remove('on'); });
+    li.classList.add('on'); li.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  var sizing; window.addEventListener('resize', function () { clearTimeout(sizing); sizing = setTimeout(paintGoodsHeat, 200); });
   $('#quick').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) { setRange(b.getAttribute('data-v')); load().catch(fail); } });
   ['from', 'to'].forEach(function (id) {
     $('#' + id).addEventListener('change', function () {
@@ -333,6 +445,7 @@ tr:last-child td{border-bottom:0}
   $('#showNum').addEventListener('change', function () { if (mapData) paintMarks(); });
   $('#partTbl').addEventListener('click', function (e) {
     var b = e.target.closest('.go'); if (!b) return;
+    if (b.getAttribute('data-p') === 'goods') return window.scrollTo({ top: window.pageYOffset + $('#goodsSec').getBoundingClientRect().top - 76, behavior: 'smooth' });
     var L = layout[view.mdev], r = $('#map').getBoundingClientRect();
     window.scrollTo({ top: window.pageYOffset + r.top + L.parts[b.getAttribute('data-p')][0] / L.h * r.height - 76, behavior: 'smooth' });
   });
