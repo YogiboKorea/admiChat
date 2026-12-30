@@ -22,6 +22,7 @@ const crypto = require('crypto');
 const express = require('express');
 const axios = require('axios');
 const cheerio = require('cheerio');
+const ExcelJS = require('exceljs');
 
 const CLICKS = 'promoClicks';
 const PEOPLE = 'promoClickPeople';
@@ -140,6 +141,63 @@ function keyEq(given, expected) {
 }
 
 const itemOk = (page, item) => !!page.goods && typeof item === 'string' && /^[1-9]-\d{1,8}$/.test(item);
+
+/* ── 엑셀 : 요약 · 분포 지도 · 버튼별 클릭 · 상품별 클릭 · 보는 법 ── */
+const addDay = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
+const isWeekend = d => weekday(d) === 0 || weekday(d) === 6;
+const dayHead = d => `${+d.slice(5, 7)}/${+d.slice(8)} ${'일월화수목금토'[weekday(d)]}`;
+const XL = { ink: 'FF15181B', gray: 'FF6F777E', soft: 'FFF4F6F8', line: 'FFE8EBEE', red: 'FFB42318', blue: 'FF8CCBE6' };
+const XL_FORMAT = { n: '#,##0;-#,##0;[Color16]0', p: '0.0%', id: '0', d: 'yyyy-mm-dd' };   // t = 글자
+const xlFont = more => ({ name: '맑은 고딕', size: 10, color: { argb: XL.ink }, ...more });
+const BOOK_NOTES = [
+  ['방문한 사람', '페이지를 연 사람 수입니다. 여러 날 들어온 사람은 기간 전체에서 한 명으로 셉니다. 그래서 날짜별 숫자를 더한 값보다 기간 전체 숫자가 작을 수 있습니다.'],
+  ['버튼 클릭 · 누른 사람', '버튼 클릭은 누른 횟수이고, 누른 사람은 사람 수입니다. 상품 분류의 탭과 상품을 누른 것도 버튼 클릭에 들어갑니다.'],
+  ['모바일 · PC', '화면 폭이 1080px 이상이면 PC, 그보다 좁으면 모바일입니다.'],
+  ['본 사람', '그 구역이 화면 가운데까지 올라온 사람 수입니다. 비율은 같은 기기로 방문한 사람과 견준 값입니다.'],
+  ['그 밖의 곳', '버튼이 아닌 데를 누른 횟수입니다. 많으면 버튼으로 착각하는 자리일 수 있습니다.'],
+  ['마우스 비율', 'PC에서 마우스가 지나간 자리를 모두 100%로 보았을 때 그 구역의 몫입니다. 모바일에는 마우스가 없습니다.'],
+  ['지도의 색', '누른 자리마다 점을 하나씩 찍습니다. 점이 겹칠수록 파랑, 초록, 노랑, 빨강으로 바뀝니다.'],
+  ['빨강의 기준', '그 지도에서 가장 많이 겹친 곳이 빨강입니다. 클릭이 적은 날은 한 번만 눌러도 빨갛게 보입니다. 지도끼리 비교할 때는 색 말고 숫자를 봐 주세요.'],
+  ['지도의 위치', '화면 크기가 사람마다 달라서 PC는 화면 가운데를 기준으로, 모바일은 화면 폭을 똑같이 맞춰서 찍습니다. 버튼을 누른 점은 그 버튼 위에 놓입니다.'],
+  ['지도의 배경', '프로모션 페이지를 미리 찍어 둔 화면입니다.'],
+  ['사진 · 이름과 가격', '상품 칸에서 사진을 눌렀는지, 그 아래 이름과 가격 쪽을 눌렀는지 나눈 횟수입니다.'],
+];
+function xlSheet(wb, name, title, when, widths, freeze) {
+  const ws = wb.addWorksheet(name, {
+    views: [freeze ? { state: 'frozen', xSplit: freeze[0], ySplit: freeze[1], showGridLines: false } : { showGridLines: false }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  widths.forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+  ws.getCell(1, 1).value = title; ws.getCell(1, 1).font = xlFont({ size: 15, bold: true }); ws.getRow(1).height = 27;
+  ws.getCell(2, 1).value = when; ws.getCell(2, 1).font = xlFont({ color: { argb: XL.gray } });
+  return ws;
+}
+// 표 하나. heads = [[머리글, 형식(t 글자 · n 숫자 · p 비율 · id 번호 · d 날짜), 빨간 글씨], …]. 표 다음 줄 번호를 돌려준다
+function xlTable(ws, top, left, heads, rows) {
+  heads.forEach(([text, kind, red], i) => {
+    const c = ws.getCell(top, left + i);
+    c.value = text; c.font = xlFont({ bold: true, color: { argb: red ? XL.red : XL.ink } });
+    c.alignment = { horizontal: 'tid'.includes(kind) ? 'left' : 'right', vertical: 'middle', wrapText: true };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: XL.soft } };
+    c.border = { bottom: { style: 'thin', color: { argb: XL.ink } } };
+  });
+  ws.getRow(top).height = 22;
+  rows.forEach((row, r) => row.forEach((v, i) => {
+    const c = ws.getCell(top + 1 + r, left + i), kind = heads[i][1];
+    c.value = v; c.font = xlFont(); if (XL_FORMAT[kind]) c.numFmt = XL_FORMAT[kind];
+    c.alignment = { horizontal: 'tid'.includes(kind) ? 'left' : 'right', vertical: 'middle' };
+    c.border = { bottom: { style: 'thin', color: { argb: XL.line } } };
+  }));
+  return top + 1 + rows.length;
+}
+// 관리 화면이 그려 보낸 지도 그림 (jpeg 만)
+function xlPicture(maps, dev, kind) {
+  const m = Array.isArray(maps) && maps.find(x => x && x.dev === dev && x.kind === kind), head = 'data:image/jpeg;base64,';
+  if (!m || typeof m.img !== 'string' || !m.img.startsWith(head)) return null;
+  const file = Buffer.from(m.img.slice(head.length), 'base64');
+  return file.length > 1000 && file[0] === 0xFF && file[1] === 0xD8 && file[2] === 0xFF ? file : null;
+}
 
 async function mount(app, deps) {
   const { getDb } = deps;
@@ -394,6 +452,140 @@ async function mount(app, deps) {
       clicks: clicks.map(c => [c._id.d, c._id.i, c.n]), pressed: toMap(pressed), points,
     };
   }));
+
+  /* ── 엑셀 : 고른 기간 그대로 ── */
+  async function makeBook({ id, page, match }, maps) {
+    const pressMatch = { ...match, key: { $ne: '' } }, devs = [match, { ...match, dev: 'm' }, { ...match, dev: 'pc' }];
+    const [list, visits, people, pressedAny, pressDays, clicks, keyMen, seenM, seenPc, spots, items, itemMen] = await Promise.all([
+      goodsOf(id, page),
+      run(PEOPLE, [{ $match: match }, { $group: { _id: { d: '$day', v: '$dev' }, n: { $sum: 1 } } }]),
+      Promise.all(devs.map(m => countOf(PEOPLE, m))),
+      Promise.all(devs.map(m => countOf(CLICKS, { ...m, key: { $ne: '' } }))),
+      run(CLICKS, [{ $match: pressMatch }, { $group: { _id: { d: '$day', v: '$v' } } }, { $group: { _id: '$_id.d', n: { $sum: 1 } } }]),
+      run(CLICKS, [{ $match: pressMatch }, { $group: { _id: { d: '$day', k: '$key', v: '$dev' }, n: { $sum: 1 } } }]),
+      pressedBy(match).then(toMap),
+      seenBy(devs[1]).then(toMap), seenBy(devs[2]).then(toMap),
+      run(CLICKS, [{ $match: match }, { $group: { _id: { s: '$sec', v: '$dev', b: { $ne: ['$key', ''] } }, n: { $sum: 1 } } }]),
+      run(CLICKS, [{ $match: { ...match, item: { $exists: true } } }, { $group: { _id: { d: '$day', i: '$item', v: '$dev', pic: { $lte: ['$y', 1000] } }, n: { $sum: 1 } } }]),
+      run(CLICKS, [{ $match: { ...match, item: { $exists: true } } }, { $group: { _id: { i: '$item', v: '$v' } } }, { $group: { _id: '$_id.i', n: { $sum: 1 } } }]).then(toMap),
+    ]);
+    const move = {}; let moveAll = 0;
+    for await (const d of col(MOVES).find(match)) {
+      const sec = /^g\d$/.test(d.sec) ? 'goods' : d.sec;
+      for (const k of Object.keys(d.n || {})) { move[sec] = (move[sec] || 0) + d.n[k]; moveAll += d.n[k]; }
+    }
+
+    // 날짜 칸 : 고른 기간의 하루하루. 기간이 너무 길면 기록이 있는 날만. 아직 안 온 날은 빈칸
+    const today = kstDay(), from = match.day.$gte, to = match.day.$lte, long = !((Date.parse(to) - Date.parse(from)) / 86400000 <= 61);
+    let days = [];
+    if (long) days = [...new Set([...visits, ...clicks].map(r => r._id.d))].sort();
+    else for (let d = from; d <= to; d = addDay(d, 1)) days.push(d);
+    const at = (sum, d) => (d > today ? null : sum || 0), rate = (a, b) => (b ? a / b : 0);
+    const period = !days.length ? '기록 없음' : days.length === 1 ? days[0] : `${days[0]} ~ ${days[days.length - 1]}`;
+    const wb = new ExcelJS.Workbook(); wb.creator = '요기보'; wb.created = new Date();
+    const dayHeads = days.map(d => [dayHead(d), 'n', isWeekend(d)]);
+    const paintDays = (ws, col1, top, end) => {             // 많을수록 파랗게
+      if (!days.length || end < top) return;
+      ws.addConditionalFormatting({
+        ref: `${ws.getColumn(col1).letter}${top}:${ws.getColumn(col1 + days.length - 1).letter}${end}`,
+        rules: [{ type: 'colorScale', priority: 1, cfvo: [{ type: 'num', value: 0 }, { type: 'max' }], color: [{ argb: 'FFFFFFFF' }, { argb: XL.blue }] }],
+      });
+    };
+
+    // 1. 요약
+    const s1 = xlSheet(wb, '요약', `${page.title} 클릭 데이터`, period, [20, 13, 13, 13, 13, 17, 13, 13, 13]);
+    const count = (rows, d, v) => rows.reduce((n, r) => n + (r._id.d === d && (!v || r._id.v === v) ? r.n : 0), 0);
+    const clickAll = ['', 'm', 'pc'].map(v => clicks.reduce((n, r) => n + (!v || r._id.v === v ? r.n : 0), 0));
+    xlTable(s1, 4, 1, [['기간 전체', 't'], ['전체', 'n'], ['모바일', 'n'], ['PC', 'n']], [
+      ['방문한 사람', ...people], ['버튼을 누른 사람', ...pressedAny],
+      ['누른 사람 비율', ...['B', 'C', 'D'].map((c, i) => ({ formula: `IF(${c}5=0,0,${c}6/${c}5)`, result: rate(pressedAny[i], people[i]) }))],
+      ['버튼 클릭', ...clickAll],
+    ]);
+    for (const c of ['B', 'C', 'D']) s1.getCell(c + 7).numFmt = XL_FORMAT.p;
+    s1.getCell('A9').value = '여러 날 들어온 사람은 기간 전체에서 한 명으로 셉니다.'; s1.getCell('A9').font = xlFont({ size: 9, color: { argb: XL.gray } });
+    const pressOn = toMap(pressDays);
+    xlTable(s1, 11, 1, [['날짜', 'd'], ['요일', 't'], ['방문한 사람', 'n'], ['방문 모바일', 'n'], ['방문 PC', 'n'], ['버튼을 누른 사람', 'n'], ['버튼 클릭', 'n'], ['클릭 모바일', 'n'], ['클릭 PC', 'n']],
+      days.map(d => [new Date(d + 'T00:00:00Z'), '일월화수목금토'[weekday(d)], ...['', 'm', 'pc'].map(v => at(count(visits, d, v), d)), at(pressOn[d], d), ...['', 'm', 'pc'].map(v => at(count(clicks, d, v), d))]));
+    days.forEach((d, i) => { if (isWeekend(d)) for (const c of [1, 2]) s1.getCell(12 + i, c).font = xlFont({ color: { argb: XL.red } }); });
+
+    // 2. 분포 지도 : 구역별 숫자 + 지도 그림
+    const s2 = xlSheet(wb, '분포 지도', '분포 지도', period, [18, 11, 11, 11, 11, 3, 18, 11, 11, 11, 11, 12, 3]);
+    const spot = (p, v, b) => spots.reduce((n, r) => n + (r._id.s === p && r._id.v === v && r._id.b === b ? r.n : 0), 0), parts = Object.keys(page.parts);
+    const part = (dev, seen, men, col1, base) => parts.map((p, i) => [page.parts[p],
+      p === 'tabs' ? '-' : seen[p] || 0, p === 'tabs' ? '-' : { formula: `IF(${base}=0,0,${col1}${6 + i}/${base})`, result: rate(seen[p] || 0, men) }, spot(p, dev, true), spot(p, dev, false)]);
+    const label = (r, c, text) => { s2.getCell(r, c).value = text; s2.getCell(r, c).font = xlFont({ size: 12, bold: true }); };
+    const heads = [['구역', 't'], ['본 사람', 'n'], ['본 비율', 'p'], ['버튼 클릭', 'n'], ['그 밖의 곳', 'n']];
+    label(4, 1, '모바일'); label(4, 7, 'PC');
+    const end = xlTable(s2, 5, 1, heads, part('m', seenM, people[1], 'B', '요약!$C$5'));
+    xlTable(s2, 5, 7, [...heads, ['마우스 비율', 'p']], part('pc', seenPc, people[2], 'H', '요약!$D$5').map((r, i) => [...r, rate(move[parts[i]] || 0, moveAll)]));
+    [['m', 'click', 1, 390, '모바일 · 누른 자리'], ['pc', 'click', 7, 540, 'PC · 누른 자리'], ['pc', 'move', 14, 540, 'PC · 마우스가 지나간 자리']].forEach(([dev, kind, c, width, text]) => {
+      const file = xlPicture(maps, dev, kind), map = LAYOUT[id] && LAYOUT[id][dev];
+      if (!file || !map) return;
+      label(end + 1, c, text);
+      s2.addImage(wb.addImage({ buffer: file, extension: 'jpeg' }), { tl: { col: c - 1, row: end + 1 }, ext: { width, height: Math.round(width * map.h / map.w) }, editAs: 'oneCell' });
+    });
+
+    // 3. 버튼별 클릭
+    const by = {}; for (const r of clicks) { const b = by[r._id.k] = by[r._id.k] || { m: 0, pc: 0, day: {} }; b[r._id.v === 'pc' ? 'pc' : 'm'] += r.n; b.day[r._id.d] = (b.day[r._id.d] || 0) + r.n; }
+    const buttons = withTabs(page, list, Object.keys(by)), none = { m: 0, pc: 0, day: {} }, top = 5;
+    const keys = parts.flatMap(p => Object.keys(buttons).filter(k => buttons[k][0] === p));
+    const s3 = xlSheet(wb, '버튼별 클릭', '버튼별 클릭', period, [16, 34, 10, 10, 10, 11, 14, ...days.map(() => 8.5)], [2, 4]);
+    const total = (ws, row, name, from1, count1) => {       // 합계 줄 : 거르면 거른 것만 더한다
+      ws.getCell(row, 1).value = name;
+      for (let c = 1; c < from1 + count1; c++) { const x = ws.getCell(row, c); x.font = xlFont({ bold: true }); x.border = { top: { style: 'thin', color: { argb: XL.ink } } }; }
+      return (c, result) => { const L = ws.getColumn(c).letter, x = ws.getCell(row, c); x.value = { formula: `SUBTOTAL(109,${L}${top}:${L}${row - 1})`, result }; x.numFmt = XL_FORMAT.n; };
+    };
+    const last3 = xlTable(s3, 4, 1, [['구역', 't'], ['버튼', 't'], ['클릭', 'n'], ['모바일', 'n'], ['PC', 'n'], ['누른 사람', 'n'], ['방문한 사람 중', 'p'], ...dayHeads], keys.map((k, i) => {
+      const b = by[k] || none, r = top + i;
+      return [page.parts[buttons[k][0]], buttons[k][1], { formula: `D${r}+E${r}`, result: b.m + b.pc }, b.m, b.pc, keyMen[k] || 0, { formula: `IF(요약!$B$5=0,0,F${r}/요약!$B$5)`, result: rate(keyMen[k] || 0, people[0]) }, ...days.map(d => at(b.day[d], d))];
+    }));
+    paintDays(s3, 8, top, last3 - 1);
+    s3.autoFilter = { from: { row: 4, column: 1 }, to: { row: last3 - 1, column: 7 + days.length } };
+    const sum3 = total(s3, last3, '합계', 8, days.length);
+    [clickAll[0], clickAll[1], clickAll[2]].forEach((n, i) => sum3(3 + i, n));
+    days.forEach((d, i) => { if (d <= today) sum3(8 + i, count(clicks, d)); });
+
+    // 4. 상품별 클릭 : 탭마다 많이 누른 상품부터. 한 번도 안 눌린 상품도 넣는다
+    if (page.goods) {
+      const got = {}; for (const r of items) { const g = got[r._id.i] = got[r._id.i] || { m: 0, pc: 0, pic: 0, text: 0, day: {} }; g[r._id.v === 'pc' ? 'pc' : 'm'] += r.n; g[r._id.pic ? 'pic' : 'text'] += r.n; g.day[r._id.d] = (g.day[r._id.d] || 0) + r.n; }
+      const tabs = list ? list.tabs : [], names = list ? list.names : {}, rows = [], seenItem = new Set(), nil = { m: 0, pc: 0, pic: 0, text: 0, day: {} };
+      const add = (tab, key, name) => { seenItem.add(key); const g = got[key] || nil; rows.push([tab, name, +key.slice(2), g, itemMen[key] || 0]); };
+      for (const t of tabs) {
+        const start = rows.length, tab = t.name || '분류 ' + t.n;
+        for (const it of t.items) add(tab, t.n + '-' + it[0], it[1]);
+        for (const key of Object.keys(got)) if (key[0] === String(t.n) && !seenItem.has(key)) add(tab, key, (names[key.slice(2)] || ['상품 ' + key.slice(2)])[0]);
+        rows.push(...rows.splice(start).sort((a, b) => (b[3].m + b[3].pc) - (a[3].m + a[3].pc)));
+      }
+      for (const key of Object.keys(got)) if (!seenItem.has(key)) add('분류 ' + key[0], key, (names[key.slice(2)] || ['상품 ' + key.slice(2)])[0]);
+      const s4 = xlSheet(wb, '상품별 클릭', '상품별 클릭', period, [18, 38, 11, 10, 10, 10, 11, 11, 13, ...days.map(() => 8.5)], [2, 4]);
+      const last4 = xlTable(s4, 4, 1, [['분류', 't'], ['상품', 't'], ['상품번호', 'id'], ['클릭', 'n'], ['모바일', 'n'], ['PC', 'n'], ['누른 사람', 'n'], ['사진', 'n'], ['이름과 가격', 'n'], ...dayHeads],
+        rows.map(([tab, name, no, g, men], i) => [tab, name, no, { formula: `E${top + i}+F${top + i}`, result: g.m + g.pc }, g.m, g.pc, men, g.pic, g.text, ...days.map(d => at(g.day[d], d))]));
+      if (rows.length) {
+        const plus = f => rows.reduce((n, r) => n + (f(r[3]) || 0), 0), sum4 = total(s4, last4, '합계', 10, days.length);
+        paintDays(s4, 10, top, last4 - 1);
+        s4.autoFilter = { from: { row: 4, column: 1 }, to: { row: last4 - 1, column: 9 + days.length } };
+        sum4(4, plus(g => g.m + g.pc)); sum4(5, plus(g => g.m)); sum4(6, plus(g => g.pc)); sum4(8, plus(g => g.pic)); sum4(9, plus(g => g.text));
+        days.forEach((d, i) => { if (d <= today) sum4(10 + i, plus(g => g.day[d])); });
+      }
+    }
+
+    // 5. 보는 법
+    const s5 = xlSheet(wb, '보는 법', '보는 법', '숫자와 지도가 어떻게 만들어지는지 적었습니다.', [24, 96]);
+    xlTable(s5, 4, 1, [['항목', 't'], ['설명', 't']], BOOK_NOTES);
+    BOOK_NOTES.forEach((n, i) => { const r = s5.getRow(5 + i); r.height = n[1].length > 62 ? 34 : 20; r.getCell(1).font = xlFont({ bold: true }); r.getCell(2).alignment = { wrapText: true, vertical: 'middle' }; });
+    return { wb, name: `${page.title} 클릭데이터${!days.length ? '' : ' ' + [...new Set([days[0], days[days.length - 1]])].map(d => d.slice(5).replace('-', '')).join('-')}.xlsx` };
+  }
+  app.post('/api/promo-click/admin/excel', guard, express.json({ limit: '25mb' }), async (req, res) => {
+    try {
+      const { wb, name } = await makeBook(range(req), req.body && req.body.maps), file = await wb.xlsx.writeBuffer();
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(name)}`);
+      res.end(Buffer.from(file));
+    } catch (e) {
+      console.error('[프로모션 클릭] 엑셀 오류:', e.message);
+      res.status(500).json({ ok: false, message: '엑셀을 만들지 못했습니다.' });
+    }
+  });
 }
 
 module.exports = { mount, PAGES };
