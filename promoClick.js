@@ -9,9 +9,10 @@
 //  · 회원 아이디와 IP 는 저장하지 않는다. v 는 브라우저마다 만든 임의의 값이다.
 //  · 위치 : PC 는 가운데에서 몇 px(왼쪽이 -), 모바일은 화면 폭을 390 으로 본 px. 세로는 구역 맨 위에서 몇 px.
 //    버튼은 '버튼 안 어디쯤'(0~1)으로 받아 지도 그림의 그 버튼 위로 옮겨 적는다 (화면 폭이 달라도 어긋나지 않게).
-//  · 상품 분류(탭 7개 + 상품)는 상품이 늘 바뀌어서 화면 그림을 쓰지 않는다. 클릭에 '탭-상품번호'(item)와 상품 칸 안 어디쯤인지를 남기고
+//  · 상품 분류(탭 + 상품)는 상품이 늘 바뀌어서 화면 그림을 쓰지 않는다. 클릭에 '탭-상품번호'(item)와 상품 칸 안 어디쯤인지를 남기고
 //    (x 0~1000 = 가로, y 0~1000 = 사진 · 1000~2000 = 이름과 가격), 관리 화면이 상품 목록을 그려 그 위에 얹는다.
-//    상품 이름·사진·순서는 상품 파일(goods.url)을 읽어 promoClickGoods 에 둔다. 마우스는 구역을 g1~g7(탭)로 해서 같은 곳에 쌓는다.
+//    탭 이름·개수와 상품 이름·사진·순서는 상품 파일(goods.url)을 읽어 promoClickGoods 에 둔다. 페이지에서 탭을 바꿔도 여기는 안 고쳐도 된다.
+//    (탭은 9개까지. 프로모션 도중에 탭 순서를 바꾸면 그 전 클릭은 예전 번호 자리에 남는다) 마우스는 구역을 g1~g9(탭)로 해서 같은 곳에 쌓는다.
 //  · 다음 프로모션에도 쓰려면 PAGES 에 하나 더 넣고, 페이지 스크립트의 PAGE 와
 //    public/promo-click/<페이지>/ (화면 그림 pc.webp · m.webp 와 layout.json)를 맞추면 된다.
 // ================================================================
@@ -56,16 +57,9 @@ const PAGES = {
       'set-3': ['set', '맥스 프리미엄 + 롤 맥스 프리미엄'],
       'new-member': ['new', '신규 회원 혜택 받기'],
       store: ['new', '매장 찾기'],
-      'gtab-1': ['goods', '탭 : 온라인 단독 특가'],
-      'gtab-2': ['goods', '탭 : 소파'],
-      'gtab-3': ['goods', '탭 : 바디필로우'],
-      'gtab-4': ['goods', '탭 : 리빙'],
-      'gtab-5': ['goods', '탭 : 캐릭터 인형'],
-      'gtab-6': ['goods', '탭 : 커버'],
-      'gtab-7': ['goods', '탭 : 리필 비즈'],
       'goods-item': ['goods', '상품 (모두 합쳐서)'],
     },
-    goods: { url: 'https://yogibo.kr/event/yogibo/2027/goods/1_promotion.html', tabs: 7 },
+    goods: { url: 'https://yogibo.kr/event/yogibo/2027/goods/1_promotion.html' },
   },
 };
 const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
@@ -82,11 +76,14 @@ function onButton(id, dev, key, fx, fy) {
   if (!box || !Number.isFinite(fx) || !Number.isFinite(fy) || fx < 0 || fx > 1 || fy < 0 || fy > 1) return null;
   return [box[0] + box[2] * fx - (dev === 'pc' ? map.w / 2 : 0), box[1] + box[3] * fy - map.parts[PAGES[id].buttons[key][0]][0]];
 }
-// 상품 파일에서 탭마다 [상품번호, 이름, 사진] 을 화면에 놓인 순서대로
-function readGoods(html, tabs) {
+// 상품 파일에서 탭 이름과, 탭마다 [상품번호, 이름, 사진] 을 화면에 놓인 순서대로
+function readGoods(html) {
   const $ = cheerio.load(html), out = [];
-  for (let n = 1; n <= tabs; n++) {
+  $('.tab-btn').each((i, btn) => {
+    const n = +((/^content-([1-9])$/.exec($(btn).attr('data-tab') || '') || [])[1]);
+    if (!n || out.some(t => t.n === n)) return;
     const box = $('#content-' + n), items = [], had = new Set();
+    const name = $(btn).text().replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30) || '분류 ' + n;
     box.find('li.goods_list').each((i, li) => {
       const no = (/^anchorBoxId_(\d{1,8})$/.exec($(li).attr('id') || '') || [])[1], pic = $(li).find('img.goods_info_prd').first();
       if (!no || had.has(no)) return;
@@ -94,8 +91,8 @@ function readGoods(html, tabs) {
       const src = String(pic.attr('src') || '').replace(/^\/\//, 'https://').replace(/^\/(?!\/)/, 'https://yogibo.kr/');
       items.push([no, String(pic.attr('alt') || '').trim().slice(0, 80) || '상품 ' + no, /^https:\/\//.test(src) ? src : '']);
     });
-    out.push({ n, cols: box.find('ul.yogiboGrid3').length ? 3 : 2, items });
-  }
+    out.push({ n, name, cols: box.find('ul.yogiboGrid3').length ? 3 : 2, items });
+  });
   return out;
 }
 const kstDay = (t = Date.now()) => new Date(t + 9 * 3600 * 1000).toISOString().slice(0, 10);
@@ -142,7 +139,7 @@ function keyEq(given, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-const itemOk = (page, item) => !!page.goods && typeof item === 'string' && /^[1-9]-\d{1,8}$/.test(item) && +item[0] <= page.goods.tabs;
+const itemOk = (page, item) => !!page.goods && typeof item === 'string' && /^[1-9]-\d{1,8}$/.test(item);
 
 async function mount(app, deps) {
   const { getDb } = deps;
@@ -207,7 +204,7 @@ async function mount(app, deps) {
     // 상품 분류 클릭 : ['goods', 'gtab-탭' | 'goods-item' | '', x, y, 칸 안 가로 0~1, 세로 0~2, '탭-상품번호']
     if (Array.isArray(b.c) && b.c[0] === 'goods' && page.goods) {
       const item = b.c[1] === 'goods-item' && itemOk(page, b.c[6]) ? b.c[6] : '';
-      const key = item ? 'goods-item' : own(page.buttons, b.c[1]) && /^gtab-/.test(b.c[1]) ? b.c[1] : '';
+      const key = item ? 'goods-item' : /^gtab-[1-9]$/.test(b.c[1]) ? b.c[1] : '';
       const [x, y] = item ? [b.c[4] * 1000, b.c[5] * 1000] : [0, 0];
       const spot = Number.isFinite(b.c[2]) && Number.isFinite(b.c[3]) ? `${Math.floor(b.c[2] / 40)}:${Math.floor(b.c[3] / 40)}` : '';
       if ((key || spot) && Number.isFinite(x) && Number.isFinite(y) && x >= 0 && x <= 1000 && y >= 0 && y <= 2000 && fresh(`${b.p}|${day}|${v}|${item || key || 'goods:' + spot}`)) {
@@ -284,18 +281,59 @@ async function mount(app, deps) {
   const seenBy = m => run(PEOPLE, [{ $match: m }, { $unwind: '$seen' }, { $group: { _id: { s: '$seen', v: '$v' } } }, { $group: { _id: '$_id.s', n: { $sum: 1 } } }]);
   const countOf = async (name, m) => ((await run(name, [{ $match: m }, { $group: { _id: '$v' } }, { $count: 'n' }]))[0] || { n: 0 }).n;
 
+  /* ── 상품 분류의 탭 이름·상품 목록 : 상품 파일을 10분에 한 번 읽는다 ── */
+  const goodsAt = {}, goodsBusy = {};  // 페이지마다 마지막으로 읽은 시각 · 지금 읽는 중인 것
+  async function readNow(id, page, saved) {
+    try {
+      const { data } = await axios.get(page.goods.url, { timeout: 15000, responseType: 'text', maxContentLength: 10 * 1024 * 1024 });
+      const tabs = readGoods(data);
+      if (!tabs.some(t => t.items.length)) throw new Error('상품이 하나도 없음');
+      const names = { ...(saved && saved.names) };        // 목록에서 빠진 상품도 이름은 남긴다
+      for (const t of tabs) for (const [no, name, img] of t.items) names[no] = [name, img];
+      await col(GOODS).updateOne({ _id: id }, { $set: { tabs, names, at: new Date() } }, { upsert: true });
+      goodsAt[id] = Date.now();
+      return { tabs, names };
+    } catch (e) {
+      goodsAt[id] = Date.now() - 9 * 60 * 1000;           // 1분 뒤에 다시
+      console.warn('⚠️ [프로모션 클릭] 상품 파일을 못 읽음 — 전에 읽은 목록을 씁니다:', e.message);
+      return saved;
+    }
+  }
+  async function goodsOf(id, page) {
+    if (!page.goods) return null;
+    if (goodsBusy[id]) return goodsBusy[id];
+    const saved = await col(GOODS).findOne({ _id: id });
+    if (goodsBusy[id]) return goodsBusy[id];
+    // 프로모션이 끝나면 상품 파일이 다른 내용으로 바뀔 수 있어 마지막에 읽은 것을 그대로 쓴다
+    if ((saved && kstDay() > page.to) || Date.now() - (goodsAt[id] || 0) < 10 * 60 * 1000) return saved;
+    goodsBusy[id] = readNow(id, page, saved).finally(() => { delete goodsBusy[id]; });
+    return goodsBusy[id];
+  }
+  // 버튼 이름표에 상품 분류 탭을 끼운다. 지금은 없는 탭도 눌린 적이 있으면 번호로 보인다
+  function withTabs(page, list, used) {
+    if (!page.goods) return page.buttons;
+    const tabs = list ? list.tabs.map(t => ['gtab-' + t.n, t.name || '분류 ' + t.n]) : [], out = {};
+    for (const k of [...new Set(used)].filter(k => /^gtab-/.test(k)).sort()) if (!tabs.some(t => t[0] === k)) tabs.push([k, '분류 ' + k.slice(5)]);
+    for (const k of Object.keys(page.buttons)) {
+      if (k === 'goods-item') for (const [t, name] of tabs) out[t] = ['goods', '탭 : ' + name];
+      out[k] = page.buttons[k];
+    }
+    return out;
+  }
+
   // 날짜 × 버튼
   app.get('/api/promo-click/admin/data', guard, reply(async ({ id, page, byDev }) => {
-    const [days, people, clicks, pressed, pressedAny] = await Promise.all([
+    const [days, people, clicks, pressed, pressedAny, list] = await Promise.all([
       run(PEOPLE, [{ $match: byDev }, { $group: { _id: '$day', people: { $sum: 1 }, views: { $sum: '$views' } } }, { $sort: { _id: 1 } }]),
       countOf(PEOPLE, byDev),
       run(CLICKS, [{ $match: { ...byDev, key: { $ne: '' } } }, { $group: { _id: { d: '$day', k: '$key' }, n: { $sum: 1 } } }]),
       pressedBy(byDev),
       countOf(CLICKS, { ...byDev, key: { $ne: '' } }),
+      goodsOf(id, page),
     ]);
     return {
       today: kstDay(),
-      page: { id, title: page.title, from: page.from, to: page.to, parts: page.parts, buttons: page.buttons },
+      page: { id, title: page.title, from: page.from, to: page.to, parts: page.parts, buttons: withTabs(page, list, clicks.map(c => c._id.k)) },
       pages: Object.keys(PAGES).map(k => ({ id: k, title: PAGES[k].title })),
       days: days.map(d => ({ day: d._id, people: d.people, views: d.views })),
       clicks: clicks.map(c => [c._id.d, c._id.k, c.n]),
@@ -332,29 +370,9 @@ async function mount(app, deps) {
   }));
 
   /* ── 상품 분류 : 상품 이름·사진·순서 + 상품마다 날짜별 클릭 + 고른 탭의 점들 ── */
-  const goodsAt = {};                  // 페이지마다 마지막으로 읽어 본 시각
-  async function goodsOf(id, page) {
-    const saved = await col(GOODS).findOne({ _id: id });
-    // 프로모션이 끝나면 상품 파일이 다른 내용으로 바뀔 수 있어 마지막에 읽은 것을 그대로 쓴다
-    if ((saved && kstDay() > page.to) || Date.now() - (goodsAt[id] || 0) < 10 * 60 * 1000) return saved;
-    goodsAt[id] = Date.now();
-    try {
-      const { data } = await axios.get(page.goods.url, { timeout: 15000, responseType: 'text', maxContentLength: 10 * 1024 * 1024 });
-      const tabs = readGoods(data, page.goods.tabs);
-      if (!tabs.some(t => t.items.length)) throw new Error('상품이 하나도 없음');
-      const names = { ...(saved && saved.names) };        // 목록에서 빠진 상품도 이름은 남긴다
-      for (const t of tabs) for (const [no, name, img] of t.items) names[no] = [name, img];
-      await col(GOODS).updateOne({ _id: id }, { $set: { tabs, names, at: new Date() } }, { upsert: true });
-      return { tabs, names };
-    } catch (e) {
-      goodsAt[id] = Date.now() - 9 * 60 * 1000;           // 1분 뒤에 다시
-      console.warn('⚠️ [프로모션 클릭] 상품 파일을 못 읽음 — 전에 읽은 목록을 씁니다:', e.message);
-      return saved;
-    }
-  }
   app.get('/api/promo-click/admin/goods', guard, reply(async ({ id, page, match, byDev }, req) => {
     if (!page.goods) return { tabs: [] };
-    const tab = Math.min(Math.max(parseInt(req.query.tab, 10) || 1, 1), page.goods.tabs), mine = { ...byDev, item: { $exists: true } };
+    const tab = Math.min(Math.max(parseInt(req.query.tab, 10) || 1, 1), 9), mine = { ...byDev, item: { $exists: true } };
     const cut = f => ({ $floor: { $divide: ['$' + f, 40] } });
     const [list, clicks, pressed, points] = await Promise.all([
       goodsOf(id, page),
@@ -371,7 +389,7 @@ async function mount(app, deps) {
     ]);
     return {
       today: kstDay(), tab,
-      tabs: list ? list.tabs : Array.from({ length: page.goods.tabs }, (_, i) => ({ n: i + 1, cols: 3, items: [] })),
+      tabs: list ? list.tabs : [{ n: 1, name: '상품', cols: 3, items: [] }],
       names: list ? list.names : {},
       clicks: clicks.map(c => [c._id.d, c._id.i, c.n]), pressed: toMap(pressed), points,
     };

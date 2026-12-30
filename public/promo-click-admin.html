@@ -359,15 +359,14 @@ tr:last-child td{border-bottom:0}
       goods = d; paintGoods();
     });
   }
-  function tabName(n) { return String((info.page.buttons['gtab-' + n] || ['', '분류 ' + n])[1]).replace(/^탭 : /, ''); }
   function nameOf(no) { return (goods.names[no] || ['상품 ' + no, '']); }
   function paintGoods() {
     var d = goods, sum = {}, by = {}, tabSum = {};
     $('#goodsSec').hidden = !d.tabs.length; if (!d.tabs.length) return;
     d.clicks.forEach(function (c) { sum[c[1]] = (sum[c[1]] || 0) + c[2]; by[c[1] + '|' + c[0]] = c[2]; tabSum[c[1][0]] = (tabSum[c[1][0]] || 0) + c[2]; });
-    $('#gtab').innerHTML = d.tabs.map(function (t) { return '<button class="tab" data-v="' + t.n + '">' + esc(tabName(t.n)) + '<b>' + Number(tabSum[t.n] || 0).toLocaleString('ko-KR') + '</b></button>'; }).join('');
+    $('#gtab').innerHTML = d.tabs.map(function (t) { return '<button class="tab" data-v="' + t.n + '">' + esc(t.name || '분류 ' + t.n) + '<b>' + Number(tabSum[t.n] || 0).toLocaleString('ko-KR') + '</b></button>'; }).join('');
     press('#gtab', view.gtab);
-    var tab = d.tabs[view.gtab - 1], here = tab.items.map(function (p) { return p[0]; });
+    var tab = d.tabs.filter(function (t) { return String(t.n) === view.gtab; })[0] || { n: view.gtab, name: '분류 ' + view.gtab, cols: 3, items: [] }, here = tab.items.map(function (p) { return p[0]; });
     // 표 : 많이 누른 상품부터. 목록에서 빠진 상품도 눌린 적이 있으면 보인다
     var all = here.concat(Object.keys(sum).filter(function (k) { return k[0] === view.gtab && here.indexOf(k.slice(2)) < 0; }).map(function (k) { return k.slice(2); }));
     all = all.map(function (no, i) { return [no, sum[view.gtab + '-' + no] || 0, i]; }).sort(function (a, b) { return b[1] - a[1] || a[2] - b[2]; });
@@ -380,7 +379,7 @@ tr:last-child td{border-bottom:0}
           days.map(function (x) { return '<td>' + num(by[id + '|' + x]) + '</td>'; }).join('') + '</tr>';
       }).join('') + '</tbody>';
     // 지도
-    $('#gmapTitle').textContent = tabName(view.gtab) + ' 분포 지도';
+    $('#gmapTitle').textContent = (tab.name || '분류 ' + tab.n) + ' 분포 지도';
     $('#goodsList').style.gridTemplateColumns = 'repeat(' + tab.cols + ',minmax(0,1fr))';
     $('#goodsList').innerHTML = tab.items.map(function (p) {
       return '<li data-no="' + esc(p[0]) + '"><div class="pic">' + (p[2] ? '<img src="' + esc(p[2]) + '" alt="" loading="lazy">' : '') + '</div><p>' + esc(p[1]) + '</p><b>' + Number(sum[view.gtab + '-' + p[0]] || 0).toLocaleString('ko-KR') + '</b></li>';
