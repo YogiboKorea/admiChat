@@ -131,6 +131,8 @@ th.d span,th.two span{display:block}
 .map canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .mark{position:absolute;border:1.5px solid rgba(21,24,27,.7);border-radius:4px}
 .mark b{position:absolute;right:-6px;top:-11px;min-width:22px;height:22px;padding:0 7px;border-radius:6px;background:var(--ink);color:#fff;font-size:12px;line-height:22px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 멈춰서 본 자리 : 시간 이름표 */
+.stay{position:absolute;left:8px;height:22px;padding:0 8px;border-radius:6px;background:#fff;color:var(--blue-ink);font-size:12px;line-height:22px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 1px 4px rgba(21,24,27,.18)}
 #itemBox{max-height:484px;overflow:auto}
 #itemTbl thead th{position:sticky;top:0;z-index:3}
 #itemTbl thead th.l{z-index:4}
@@ -144,7 +146,9 @@ th.d span,th.two span{display:block}
 .goods{position:relative;max-width:760px;margin:0 auto}
 .goods ul{display:grid;gap:24px 12px;margin:0;padding:0;list-style:none}
 .goods li{position:relative;min-width:0}
-.goods li .pic{aspect-ratio:1;border-radius:10px;overflow:hidden;background:#fff}
+.goods li .pic{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#fff}
+.goods li .pic i{position:absolute;left:0;top:0;width:100%;height:100%}
+.goods li .stay{top:8px}
 .goods li img{display:block;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(.75) brightness(1.12)}
 .goods li p{height:64px;margin:0;padding-top:10px;font-size:13px;line-height:18px;font-weight:600;color:var(--ink-2);overflow:hidden}
 .goods li b{position:absolute;z-index:2;right:8px;top:8px;min-width:26px;height:24px;padding:0 8px;border-radius:6px;background:var(--ink);color:#fff;font-size:12px;line-height:24px;text-align:center;font-variant-numeric:tabular-nums}
@@ -254,13 +258,21 @@ th.d span,th.two span{display:block}
           <dl>
             <div><dt>기간</dt><dd>위에서 날짜를 누르면 그날 지도로 바뀝니다. '프로모션 기간'을 누르면 모든 날을 합쳐서 보여 줍니다.</dd></div>
             <div><dt>모바일 · PC</dt><dd>화면 모양이 달라서 지도를 따로 그립니다. 폭이 1080px 이상이면 PC, 그보다 좁으면 모바일입니다.</dd></div>
-            <div><dt>누른 자리 · 마우스가 지나간 자리</dt><dd>누른 자리는 클릭하거나 터치한 곳입니다. 마우스가 지나간 자리는 PC에서만 모입니다.</dd></div>
+            <div><dt>두 가지 지도</dt><dd>누른 자리는 클릭하거나 터치한 곳입니다. 옆 단추는 모바일에서는 '멈춰서 본 자리', PC에서는 '마우스가 지나간 자리'입니다.</dd></div>
             <div><dt>검은 숫자</dt><dd>그 버튼을 누른 횟수입니다. '버튼 클릭 수 표시'를 끄면 색만 보입니다.</dd></div>
+          </dl>
+          <h4>모바일은 이렇게 잡습니다</h4>
+          <dl class="five">
+            <div><dt>누른 자리</dt><dd>손가락으로 누른 곳입니다. 버튼을 누른 횟수도 이것으로 셉니다.</dd></div>
+            <div><dt>멈춰서 본 자리</dt><dd>화면이 1초 이상 멈추면 그때 보이던 부분에 색을 칠합니다. 오래 멈출수록 진해집니다. 빠르게 내리면서 지나간 곳은 세지 않습니다.</dd></div>
+            <div><dt>한 번에 30초까지</dt><dd>폰을 내려놓은 시간이 섞이지 않게 한 번 멈출 때 30초까지만 셉니다. 다른 앱을 보는 동안도 세지 않습니다.</dd></div>
+            <div><dt>멈춘 사람 · 평균 시간</dt><dd>멈췄을 때 화면 가운데에 있던 구역으로 셉니다. 평균 시간은 한 사람이 그 구역에서 멈춘 시간입니다.</dd></div>
+            <div><dt>가로 띠 모양</dt><dd>폰에서는 눈이 어디를 보는지 알 수 없습니다. 그래서 점이 아니라 화면 폭 전체를 칠합니다.</dd></div>
           </dl>
           <h4>지도가 만들어지는 방식</h4>
           <dl class="five">
             <div><dt>색</dt><dd>누른 자리마다 점을 하나씩 찍습니다. 점이 겹칠수록 파랑, 초록, 노랑, 빨강으로 바뀝니다.<canvas class="dots" id="dots" role="img" aria-label="점이 겹칠수록 파랑에서 빨강으로 바뀌는 예"></canvas></dd></div>
-            <div><dt>빨강의 기준</dt><dd>지금 고른 기간과 기기에서 가장 많이 겹친 곳이 빨강입니다. 클릭이 적은 날은 한 번만 눌러도 빨갛게 보입니다. 날짜끼리 비교할 때는 색 말고 숫자를 봐 주세요.</dd></div>
+            <div><dt>빨강의 기준</dt><dd>지금 고른 기간과 기기에서 가장 많이 겹친 곳이 빨강입니다. 멈춰서 본 자리는 가장 오래 멈춘 곳이 빨강입니다. 클릭이 적은 날은 한 번만 눌러도 빨갛게 보입니다. 날짜끼리 비교할 때는 색 말고 숫자를 봐 주세요.</dd></div>
             <div><dt>위치</dt><dd>화면 크기가 사람마다 달라서 PC는 화면 가운데를 기준으로, 모바일은 화면 폭을 똑같이 맞춰서 찍습니다. 버튼을 누른 점은 그 버튼 위에 놓입니다.</dd></div>
             <div><dt>구역 표</dt><dd>본 사람은 그 구역이 화면 가운데까지 올라온 사람의 비율입니다. 그 밖의 곳은 버튼이 아닌 데를 누른 횟수입니다. 많으면 버튼으로 착각하는 자리일 수 있습니다.</dd></div>
             <div><dt>배경 그림</dt><dd>프로모션 페이지를 미리 찍어 둔 화면입니다. 페이지 디자인을 바꾸면 그림도 새로 찍어야 합니다. 상품 분류는 상품이 자주 바뀌어서 아래에 지금 상품 목록으로 따로 그립니다.</dd></div>
@@ -382,6 +394,15 @@ th.d span,th.two span{display:block}
     press('#days', one ? view.from : '-');
     press('#dev', view.dev); press('#mdev', view.mdev); press('#kind', view.kind);
     press('#gdev', view.gdev); press('#gkind', view.gkind); press('#gtab', view.gtab);
+    $('#kind [data-v="move"]').textContent = moveName(view.mdev); $('#gkind [data-v="move"]').textContent = moveName(view.gdev);
+  }
+  function moveName(dev) { return dev === 'm' ? '멈춰서 본 자리' : '마우스가 지나간 자리'; }
+  function clock(s) {                                  // 초 → 3.2초 · 12초 · 1분 5초 · 43분 · 2시간 3분
+    if (s < 9.95) return s.toFixed(1) + '초';
+    s = Math.round(s); if (s < 60) return s + '초';
+    if (s < 600) return Math.floor(s / 60) + '분' + (s % 60 ? ' ' + s % 60 + '초' : '');
+    var m = Math.round(s / 60), h = Math.floor(m / 60);
+    return h ? h.toLocaleString('ko-KR') + '시간' + (m % 60 ? ' ' + m % 60 + '분' : '') : m + '분';
   }
   function emptyWhy() {
     return view.from > info.today ? (view.from === view.to ? '아직 오지 않은 날짜입니다.' : '프로모션은 ' + md(info.page.from) + '에 시작합니다. 그 전 기록은 날짜를 직접 골라 보세요.') : '이 기간에 모인 데이터가 없습니다.';
@@ -465,30 +486,34 @@ th.d span,th.two span{display:block}
     map.style.maxWidth = (view.mdev === 'pc' ? 960 : 390) + 'px'; $('#mapGrid').classList.toggle('phone', view.mdev === 'm');
     if ($('#shot').getAttribute('src') !== src) $('#shot').src = src;
     $('#shot').width = L.w; $('#shot').height = L.h;
-    paintHeat($('#heat'), L, view.mdev, d.points, view.kind);
+    if (d.bands) paintBands($('#heat'), L, d.bands); else paintHeat($('#heat'), L, view.mdev, d.points, view.kind);
     paintMarks();
 
     var share = {}, all = 0;
     d.points.forEach(function (p) { share[p[0]] = (share[p[0]] || 0) + p[3]; all += p[3]; });
     if (d.goodsMoves) { share.goods = d.goodsMoves; all += d.goodsMoves; }
-    var move = view.kind === 'move';
-    $('#partTbl').innerHTML = '<thead><tr><th class="l">구역</th><th>본 사람</th>' + (move ? '<th>마우스 비율</th>' : '<th>버튼 클릭</th><th>그 밖의 곳</th>') + '</tr></thead><tbody>' +
+    var move = view.kind === 'move', still = d.stay;     // still : 모바일의 멈춰서 본 자리. 구역 → [멈춘 사람, 모두 더한 초]
+    $('#partTbl').innerHTML = '<thead><tr><th class="l">구역</th>' + (still ? '<th>멈춘 사람</th><th>평균 시간</th><th>버튼 클릭</th>' : '<th>본 사람</th>' + (move ? '<th>마우스 비율</th>' : '<th>버튼 클릭</th><th>그 밖의 곳</th>')) + '</tr></thead><tbody>' +
       Object.keys(info.page.parts).map(function (p) {
-        var c = d.parts[p] || {};
+        var c = d.parts[p] || {}, s = still && still[p];
+        if (still) return '<tr><td class="l"><button class="go" data-p="' + p + '">' + esc(info.page.parts[p]) + '</button></td>' + (p === 'tabs' ? '<td class="seen"><div><b><span class="dim">-</span></b></div></td><td><span class="dim">-</span></td>' : barCell('seen', s && s[0], d.people, num(s && s[0])) + '<td>' + (s ? clock(s[1] / s[0]) : '<span class="dim">-</span>') + '</td>') + '<td>' + num(c.button) + '</td></tr>';
         return '<tr><td class="l"><button class="go" data-p="' + p + '">' + esc(info.page.parts[p]) + '</button></td>' + (p === 'tabs' ? '<td class="seen"><div><b><span class="dim">-</span></b></div></td>' : barCell('seen', d.seen[p], d.people, pct(d.seen[p] || 0, d.people))) +
           (move ? '<td>' + pct(share[p] || 0, all) + '</td>' : '<td>' + num(c.button) + '</td><td>' + num(c.other) + '</td>') + '</tr>';
       }).join('') + '</tbody>';
-    $('#mapNote').textContent = move && view.mdev === 'm' ? '모바일에는 마우스가 없습니다. 누른 자리로 봐 주세요.'
+    $('#mapNote').textContent = still ? (Object.keys(d.bands).length ? '색이 진할수록 화면이 오래 멈춰 있던 곳입니다. 많이 멈췄는데 버튼 클릭이 적으면 손볼 만한 자리입니다. 구역 이름을 누르면 그 자리로 갑니다.' : emptyWhy())
       : !d.points.length ? emptyWhy()
       : move ? '색이 진할수록 마우스가 자주 지나간 자리입니다. 구역 이름을 누르면 그 자리로 갑니다.'
       : '그 밖의 곳은 버튼이 아닌데 누른 자리입니다. 구역 이름을 누르면 그 자리로 갑니다.';
   }
   function paintMarks() {
     var L = layout[view.mdev], show = $('#showNum').checked;
-    $('#marks').innerHTML = !show ? '' : Object.keys(L.buttons).map(function (k) {
+    $('#marks').innerHTML = stayTags(L, mapData.stay).map(function (s) { return '<span class="stay" style="top:' + s[0] / L.h * 100 + '%">' + s[1] + '</span>'; }).join('') + (!show ? '' : Object.keys(L.buttons).map(function (k) {
       var r = L.buttons[k];
       return '<div class="mark" style="left:' + r[0] / L.w * 100 + '%;top:' + r[1] / L.h * 100 + '%;width:' + r[2] / L.w * 100 + '%;height:' + r[3] / L.h * 100 + '%"><b>' + Number(mapData.buttons[k] || 0).toLocaleString('ko-KR') + '</b></div>';
-    }).join('');
+    }).join(''));
+  }
+  function stayTags(L, stay) {                         // 구역마다 [높이, 평균 시간]
+    return Object.keys(L.parts).filter(function (p) { return stay && stay[p]; }).map(function (p) { return [L.parts[p][0] + 10, '평균 ' + clock(stay[p][1] / stay[p][0])]; });
   }
   /* 점마다 둥글게 번지게 더한 뒤 많은 곳일수록 빨갛게. 번지는 반지름은 누른 자리 24px, 마우스 30px */
   function paintHeat(c, L, dev, points, kind) {
@@ -508,13 +533,43 @@ th.d span,th.two span{display:block}
     });
     var max = 0; for (i = 0; i < v.length; i++) if (v[i] > max) max = v[i];
     if (!max) return;
-    var stops = [[0, 63, 166, 211], [0.35, 77, 190, 125], [0.65, 247, 207, 60], [1, 224, 58, 42]], img = g.createImageData(W, H), o = img.data;
+    var img = g.createImageData(W, H), o = img.data;
     for (i = 0; i < v.length; i++) {
       if (!v[i]) continue;
-      var t = Math.sqrt(v[i] / max), s = 1; while (s < 3 && t > stops[s][0]) s++;
-      var a = stops[s - 1], b = stops[s], f = (t - a[0]) / (b[0] - a[0]);
-      o[i * 4] = a[1] + (b[1] - a[1]) * f; o[i * 4 + 1] = a[2] + (b[2] - a[2]) * f; o[i * 4 + 2] = a[3] + (b[3] - a[3]) * f;
-      o[i * 4 + 3] = 255 * Math.min(0.85, t * 3) * (0.55 + 0.45 * t);
+      var t = Math.sqrt(v[i] / max), q = tint(t);
+      o[i * 4] = q[0]; o[i * 4 + 1] = q[1]; o[i * 4 + 2] = q[2]; o[i * 4 + 3] = 255 * Math.min(0.85, t * 3) * (0.55 + 0.45 * t);
+    }
+    g.putImageData(img, 0, 0);
+  }
+  function tint(t) {                                   // 0~1 → 파랑 · 초록 · 노랑 · 빨강
+    var stops = [[0, 63, 166, 211], [0.35, 77, 190, 125], [0.65, 247, 207, 60], [1, 224, 58, 42]], s = 1; while (s < 3 && t > stops[s][0]) s++;
+    var a = stops[s - 1], b = stops[s], f = (t - a[0]) / (b[0] - a[0]);
+    return [1, 2, 3].map(function (i) { return a[i] + (b[i] - a[i]) * f; });
+  }
+  /* 멈춰서 본 자리 : 구역마다 100칸에 쌓인 시간을 그 높이에 펼쳐 가로 띠로 칠한다. 탭바는 따로 세지 않아 위아래를 이어 준다 */
+  function paintBands(c, L, bands) {
+    var k = 0.5, H = Math.round(L.h * k), v = [], out = [], names = Object.keys(L.parts), max = 0, y, i, n, g = c.getContext('2d');
+    function at(p, f) {                                // 구역 p 의 높이 f(0~1) 자리에 쌓인 시간
+      var b = bands[p]; if (!b) return 0;
+      f = Math.min(Math.max(f * 100 - 0.5, 0), 99); var i = Math.floor(f);
+      return b[i] + (b[Math.min(i + 1, 99)] - b[i]) * (f - i);
+    }
+    for (y = 0; y < H; y++) {
+      var Y = (y + 0.5) / k, p = names.filter(function (n) { return Y >= L.parts[n][0]; }).pop(), r = L.parts[p], f = (Y - r[0]) / r[1];
+      i = names.indexOf(p);
+      v[y] = p === 'tabs' ? at(names[i - 1], 1) * (1 - f) + at(names[i + 1], 0) * f : at(p, f);
+    }
+    for (y = 0; y < H; y++) {                          // 칸 경계가 계단처럼 보이지 않게 위아래로 조금 섞는다
+      for (i = Math.max(y - 9, 0), n = 0, out[y] = 0; i <= Math.min(y + 9, H - 1); i++, n++) out[y] += v[i];
+      out[y] /= n; max = Math.max(max, out[y]);
+    }
+    c.width = 1; c.height = H;
+    if (!max) return;
+    var img = g.createImageData(1, H);
+    for (y = 0; y < H; y++) {
+      var t = Math.sqrt(out[y] / max), q = tint(t);
+      for (i = 0; i < 3; i++) img.data[y * 4 + i] = q[i];
+      img.data[y * 4 + 3] = 255 * 0.5 * Math.min(1, t * 4);
     }
     g.putImageData(img, 0, 0);
   }
@@ -551,10 +606,12 @@ th.d span,th.two span{display:block}
     // 지도
     $('#gmapTitle').textContent = (tab.name || '분류 ' + tab.n) + ' 분포 지도';
     $('#goodsList').style.gridTemplateColumns = 'repeat(' + tab.cols + ',minmax(0,1fr))';
+    var long = d.stays ? tab.items.reduce(function (m, p) { return Math.max(m, d.stays[view.gtab + '-' + p[0]] || 0); }, 0) : 0;   // 가장 오래 멈춘 상품
     $('#goodsList').innerHTML = tab.items.map(function (p) {
-      return '<li data-no="' + esc(p[0]) + '"><div class="pic">' + (p[2] ? '<img src="' + esc(p[2]) + '" alt="" loading="lazy">' : '') + '</div><p>' + esc(p[1]) + '</p><b>' + Number(sum[view.gtab + '-' + p[0]] || 0).toLocaleString('ko-KR') + '</b></li>';
+      var s = d.stays && d.stays[view.gtab + '-' + p[0]], q = s ? Math.sqrt(s / long) : 0;
+      return '<li data-no="' + esc(p[0]) + '"><div class="pic">' + (p[2] ? '<img src="' + esc(p[2]) + '" alt="" loading="lazy">' : '') + (s ? '<i style="background:rgba(' + tint(q).map(Math.round) + ',.5)"></i><span class="stay">' + clock(s) + '</span>' : '') + '</div><p>' + esc(p[1]) + '</p><b>' + Number(sum[view.gtab + '-' + p[0]] || 0).toLocaleString('ko-KR') + '</b></li>';
     }).join('');
-    $('#gNote').textContent = view.gkind === 'move' && view.gdev === 'm' ? '모바일에는 마우스가 없습니다. 누른 자리로 봐 주세요.'
+    $('#gNote').textContent = d.stays ? (long ? '색이 진할수록 화면에 오래 멈춰 있던 상품입니다. 흰 이름표는 방문한 사람들이 멈춘 시간을 모두 더한 값입니다. 표에서 상품을 누르면 그 상품으로 갑니다.' : emptyWhy())
       : !d.points.length ? emptyWhy()
       : (view.gkind === 'move' ? '색이 진할수록 마우스가 자주 지나간 자리입니다. PC에서만 모입니다.' : '색이 진할수록 많이 누른 자리입니다.') + ' 표에서 상품을 누르면 그 상품으로 갑니다.';
     paintGoodsNum(); paintGoodsHeat();
@@ -564,7 +621,7 @@ th.d span,th.two span{display:block}
     var box = $('#goods'), w = box.clientWidth, h = $('#goodsList').offsetHeight, at = [], spot = {};
     if (!goods || !w || !h) return;
     [].forEach.call($('#goodsList').children, function (li) { var pic = li.firstChild; spot[li.getAttribute('data-no')] = [li.offsetLeft, li.offsetTop, li.offsetWidth, pic.offsetHeight, li.offsetHeight - pic.offsetHeight]; });
-    if (!(view.gkind === 'move' && view.gdev === 'm')) goods.points.forEach(function (p) {
+    goods.points.forEach(function (p) {
       var s = spot[p[0]]; if (!s) return;
       at.push([s[0] + s[2] * p[1], s[1] + (p[2] <= 1 ? s[3] * p[2] : s[3] + s[4] * (p[2] - 1)), p[3]]);
     });
@@ -593,9 +650,14 @@ th.d span,th.two span{display:block}
           o[i] = o[i + 1] = o[i + 2] = ((v - 127.5) * 0.75 + 127.5) * 1.12;
         }
         g.putImageData(px, 0, 0);
-        paintHeat(h, L, dev, d.points, kind); g.drawImage(h, 0, 0, c.width, c.height);
+        if (d.bands) paintBands(h, L, d.bands); else paintHeat(h, L, dev, d.points, kind);
+        g.drawImage(h, 0, 0, c.width, c.height);
+        g.font = '700 ' + size + 'px Pretendard,"Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 1.5;
+        stayTags(L, d.stay).forEach(function (s) {
+          var w = g.measureText(s[1]).width + size, H = size * 1.7;
+          g.fillStyle = '#fff'; g.fillRect(8 * k, s[0] * k, w, H); g.fillStyle = '#17749F'; g.fillText(s[1], 8 * k + w / 2, s[0] * k + H / 2 + 1);
+        });
         if (kind === 'click') {
-          g.font = '700 ' + size + 'px Pretendard,"Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 1.5;
           Object.keys(L.buttons).forEach(function (b) {
             var r = L.buttons[b].map(function (n) { return n * k; }), t = Number(d.buttons[b] || 0).toLocaleString('ko-KR'), w = g.measureText(t).width + size, H = size * 1.7, x = Math.min(r[0] + r[2] + 6, c.width) - w, y = r[1] - H / 2;
             g.strokeStyle = 'rgba(21,24,27,.7)'; g.strokeRect(r[0], r[1], r[2], r[3]);
@@ -609,7 +671,7 @@ th.d span,th.two span{display:block}
   function excel() {
     var q = { from: view.from, to: view.to }, name = '클릭데이터.xlsx';
     return loading([], function () {
-      return Promise.all([picture(q, 'm', 'click'), picture(q, 'pc', 'click'), picture(q, 'pc', 'move')]).then(function (maps) {
+      return Promise.all([picture(q, 'm', 'click'), picture(q, 'm', 'move'), picture(q, 'pc', 'click'), picture(q, 'pc', 'move')]).then(function (maps) {
         return fetch(BASE + '/excel?from=' + q.from + '&to=' + q.to, { method: 'POST', headers: { 'x-promo-admin-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ maps: maps }) });
       }).then(function (r) {
         if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) {

@@ -3,8 +3,11 @@
 //
 //  · 프로모션 페이지의 '클릭 데이터' 스크립트가 보낸 것을 한국 날짜별로 쌓는다.
 //      promoClicks        클릭 한 번에 한 문서 : 날짜 · 기기 · 구역 · 버튼 · 구역 안 위치
-//      promoClickPeople   하루에 한 사람(브라우저) 한 문서 : 연 횟수 · 본 구역
+//      promoClickPeople   하루에 한 사람(브라우저) 한 문서 : 연 횟수 · 본 구역 · 구역마다 멈춘 시간(모바일)
 //      promoClickMoves    마우스가 지나간 자리 : 날짜 · 구역마다 한 문서에 20px 칸별 횟수
+//      promoClickStays    멈춰서 본 자리(모바일) : 날짜 · 구역마다 한 문서. 시간은 모두 0.1초 단위
+//                         구역은 높이를 100칸으로 나눠 보이기 시작한 칸에 더하고 끝난 칸에서 뺀다 → 읽을 때 위에서부터 차례로 더하면 칸마다의 시간
+//                         상품 분류는 g1~g9(탭)에 상품번호마다의 시간
 //  · 회사 IP 는 세지 않는다. 주소는 배너 히트맵이 쓰는 '제외 IP 목록'(ipExcludes)을 같이 쓴다 — 저장소가 공개라 코드에 적지 않는다.
 //  · 회원 아이디와 IP 는 저장하지 않는다. v 는 브라우저마다 만든 임의의 값이다.
 //  · 위치 : PC 는 가운데에서 몇 px(왼쪽이 -), 모바일은 화면 폭을 390 으로 본 px. 세로는 구역 맨 위에서 몇 px.
@@ -27,6 +30,7 @@ const ExcelJS = require('exceljs');
 const CLICKS = 'promoClicks';
 const PEOPLE = 'promoClickPeople';
 const MOVES = 'promoClickMoves';
+const STAYS = 'promoClickStays';
 const GOODS = 'promoClickGoods';
 const CELL = 20;                       // 마우스 분포 한 칸(px). 페이지 스크립트와 같아야 한다
 
@@ -148,7 +152,7 @@ const weekday = d => new Date(d + 'T00:00:00Z').getUTCDay();
 const isWeekend = d => weekday(d) === 0 || weekday(d) === 6;
 const dayHead = d => `${+d.slice(5, 7)}/${+d.slice(8)} ${'일월화수목금토'[weekday(d)]}`;
 const XL = { ink: 'FF15181B', gray: 'FF6F777E', soft: 'FFF4F6F8', line: 'FFE8EBEE', red: 'FFB42318', blue: 'FF8CCBE6' };
-const XL_FORMAT = { n: '#,##0;-#,##0;[Color16]0', p: '0.0%', id: '0', d: 'yyyy-mm-dd' };   // t = 글자
+const XL_FORMAT = { n: '#,##0;-#,##0;[Color16]0', p: '0.0%', s: '#,##0.0;-#,##0.0;[Color16]0', id: '0', d: 'yyyy-mm-dd' };   // t = 글자, s = 초
 const xlFont = more => ({ name: '맑은 고딕', size: 10, color: { argb: XL.ink }, ...more });
 const BOOK_NOTES = [
   ['방문한 사람', '페이지를 연 사람 수입니다. 여러 날 들어온 사람은 기간 전체에서 한 명으로 셉니다. 그래서 날짜별 숫자를 더한 값보다 기간 전체 숫자가 작을 수 있습니다.'],
@@ -156,12 +160,15 @@ const BOOK_NOTES = [
   ['모바일 · PC', '화면 폭이 1080px 이상이면 PC, 그보다 좁으면 모바일입니다.'],
   ['본 사람', '그 구역이 화면 가운데까지 올라온 사람 수입니다. 비율은 같은 기기로 방문한 사람과 견준 값입니다.'],
   ['그 밖의 곳', '버튼이 아닌 데를 누른 횟수입니다. 많으면 버튼으로 착각하는 자리일 수 있습니다.'],
-  ['마우스 비율', 'PC에서 마우스가 지나간 자리를 모두 100%로 보았을 때 그 구역의 몫입니다. 모바일에는 마우스가 없습니다.'],
+  ['마우스 비율', 'PC에서 마우스가 지나간 자리를 모두 100%로 보았을 때 그 구역의 몫입니다. 모바일은 마우스가 없어서 멈춰서 본 자리로 봅니다.'],
+  ['모바일 · 멈춰서 본 자리', '화면이 1초 이상 멈추면 그때 보이던 부분에 색을 칠합니다. 오래 멈출수록 진해집니다. 폰을 내려놓은 시간이 섞이지 않게 한 번 멈출 때 30초까지만 셉니다.'],
+  ['멈춘 사람 · 평균 시간', '모바일에서 화면이 멈췄을 때 화면 가운데에 있던 구역으로 셉니다. 평균 시간은 한 사람이 그 구역에서 멈춘 시간입니다.'],
   ['지도의 색', '누른 자리마다 점을 하나씩 찍습니다. 점이 겹칠수록 파랑, 초록, 노랑, 빨강으로 바뀝니다.'],
   ['빨강의 기준', '그 지도에서 가장 많이 겹친 곳이 빨강입니다. 클릭이 적은 날은 한 번만 눌러도 빨갛게 보입니다. 지도끼리 비교할 때는 색 말고 숫자를 봐 주세요.'],
   ['지도의 위치', '화면 크기가 사람마다 달라서 PC는 화면 가운데를 기준으로, 모바일은 화면 폭을 똑같이 맞춰서 찍습니다. 버튼을 누른 점은 그 버튼 위에 놓입니다.'],
   ['지도의 배경', '프로모션 페이지를 미리 찍어 둔 화면입니다.'],
   ['사진 · 이름과 가격', '상품 칸에서 사진을 눌렀는지, 그 아래 이름과 가격 쪽을 눌렀는지 나눈 횟수입니다.'],
+  ['멈춘 시간', '모바일에서 그 상품이 보이는 채로 화면이 멈춰 있던 시간입니다. 방문한 사람들의 시간을 모두 더했습니다.'],
 ];
 function xlSheet(wb, name, title, when, widths, freeze) {
   const ws = wb.addWorksheet(name, {
@@ -207,6 +214,7 @@ async function mount(app, deps) {
     await col(CLICKS).createIndex({ page: 1, day: 1, dev: 1 });
     await col(PEOPLE).createIndex({ page: 1, day: 1, dev: 1 });
     await col(MOVES).createIndex({ page: 1, day: 1 });
+    await col(STAYS).createIndex({ page: 1, day: 1 });
     console.log('✅ promoClick Index 확인 완료');
   } catch (e) {
     console.warn('⚠️ promoClick Index 생성 경고:', e.message);
@@ -250,11 +258,26 @@ async function mount(app, deps) {
     const v = typeof b.v === 'string' && /^[0-9a-f]{32}$/.test(b.v) ? b.v : anon(req, ip, day);
     const jobs = [];
 
-    // 방문 · 본 구역
+    // 멈춰서 본 자리 (모바일) : t = { 구역: 시간 } · h = { '구역,처음 %,끝 %': 시간 } 와 { 'goods,탭-상품번호': 시간 }
+    const stay = {};
+    if (dev === 'm' && b.t && typeof b.t === 'object') {
+      const time = n => Math.min(Math.round(n), 600), add = {};
+      const plus = (sec, k, n) => { const a = add[sec] = add[sec] || {}; a['n.' + k] = (a['n.' + k] || 0) + n; };
+      for (const [s, n] of Object.entries(b.t).slice(0, 30)) if (own(page.parts, s) && n > 0) stay['stay.' + s] = time(n);
+      for (const [k, n] of Object.entries(b.h || {}).slice(0, 400)) {
+        if (!(n > 0)) continue;
+        const g = /^goods,(\d-\d{1,8})$/.exec(k), m = /^([a-z]+),(\d{1,3}),(\d{1,3})$/.exec(k);
+        if (g && itemOk(page, g[1])) plus('g' + g[1][0], g[1].slice(2), time(n));
+        else if (m && own(page.parts, m[1]) && +m[2] < +m[3] && +m[3] <= 100) { plus(m[1], +m[2], time(n)); plus(m[1], +m[3], -time(n)); }
+      }
+      for (const sec of Object.keys(add)) jobs.push(upsert(STAYS, `${b.p}|${day}|${sec}`, { $setOnInsert: { page: b.p, day, sec }, $inc: add[sec] }));
+    }
+
+    // 방문 · 본 구역 · 구역마다 멈춘 시간
     const seen = Array.isArray(b.s) ? [...new Set(b.s)].filter(s => own(page.parts, s)) : [];
-    if (b.n === 1 || seen.length) {
+    if (b.n === 1 || seen.length || Object.keys(stay).length) {
       const change = { $setOnInsert: { page: b.p, day, dev, v, at: new Date() } };
-      change.$inc = { views: b.n === 1 && fresh(`${b.p}|${day}|${v}|open`) ? 1 : 0 };
+      change.$inc = { views: b.n === 1 && fresh(`${b.p}|${day}|${v}|open`) ? 1 : 0, ...stay };
       if (seen.length) change.$addToSet = { seen: { $each: seen } };
       jobs.push(upsert(PEOPLE, `${b.p}|${day}|${v}`, change));
     }
@@ -337,6 +360,22 @@ async function mount(app, deps) {
   // 버튼마다 몇 사람이 눌렀나 (여러 번 눌러도 한 사람)
   const pressedBy = m => run(CLICKS, [{ $match: { ...m, key: { $ne: '' } } }, { $group: { _id: { k: '$key', v: '$v' } } }, { $group: { _id: '$_id.k', n: { $sum: 1 } } }]);
   const seenBy = m => run(PEOPLE, [{ $match: m }, { $unwind: '$seen' }, { $group: { _id: { s: '$seen', v: '$v' } } }, { $group: { _id: '$_id.s', n: { $sum: 1 } } }]);
+  // 구역마다 [멈춘 사람, 모두 더한 시간(초)]
+  const stayBy = m => run(PEOPLE, [{ $match: m }, { $project: { v: 1, s: { $objectToArray: '$stay' } } }, { $unwind: '$s' }, { $group: { _id: { s: '$s.k', v: '$v' }, t: { $sum: '$s.v' } } }, { $group: { _id: '$_id.s', men: { $sum: 1 }, t: { $sum: '$t' } } }])
+    .then(rows => Object.fromEntries(rows.map(r => [r._id, [r.men, r.t / 10]])));
+  // 화면에 멈춰 있던 시간(초) : bands = 구역 → 높이 100칸, items = '탭-상품번호' → 시간
+  async function staysOf(match) {
+    const sum = {}, bands = {}, items = {};
+    for await (const d of col(STAYS).find(match)) {
+      const n = sum[d.sec] = sum[d.sec] || {};
+      for (const k of Object.keys(d.n || {})) n[k] = (n[k] || 0) + d.n[k];
+    }
+    for (const sec of Object.keys(sum)) {
+      if (/^g\d$/.test(sec)) { for (const no of Object.keys(sum[sec])) items[sec[1] + '-' + no] = sum[sec][no] / 10; continue; }
+      let now = 0; bands[sec] = Array.from({ length: 100 }, (_, i) => (now += sum[sec][i] || 0) / 10);
+    }
+    return { bands, items };
+  }
   const countOf = async (name, m) => ((await run(name, [{ $match: m }, { $group: { _id: '$v' } }, { $count: 'n' }]))[0] || { n: 0 }).n;
 
   /* ── 상품 분류의 탭 이름·상품 목록 : 상품 파일을 10분에 한 번 읽는다 ── */
@@ -399,7 +438,7 @@ async function mount(app, deps) {
     };
   }));
 
-  // 분포 지도 : 기기 하나의 점들 + 구역별 숫자
+  // 분포 지도 : 기기 하나의 점들 + 구역별 숫자. kind=move 는 PC 면 마우스, 모바일이면 멈춰서 본 자리
   app.get('/api/promo-click/admin/map', guard, reply(async ({ match, dev }, req) => {
     const m = { ...match, dev: dev || 'pc' };
     const cut = f => ({ $floor: { $divide: ['$' + f, 6] } });
@@ -409,6 +448,7 @@ async function mount(app, deps) {
       run(CLICKS, [{ $match: { ...m, key: { $ne: '' } } }, { $group: { _id: '$key', n: { $sum: 1 } } }]),
     ]);
     let points, goodsMoves = 0;                       // 상품 분류는 지도 그림에 없어서 점 대신 합계만
+    const still = req.query.kind === 'move' && m.dev === 'm' && await Promise.all([stayBy(m), staysOf(match)]).then(([stay, s]) => ({ stay, bands: s.bands }));
     if (req.query.kind === 'move') {
       const sum = new Map();
       if (m.dev === 'pc') {
@@ -424,19 +464,20 @@ async function mount(app, deps) {
     }
     const parts = {};
     for (const r of bySec) { const p = parts[r._id.s] = parts[r._id.s] || { button: 0, other: 0 }; p[r._id.b ? 'button' : 'other'] += r.n; }
-    return { people, seen: toMap(seen), parts, buttons: toMap(byKey), points, goodsMoves };
+    return { people, seen: toMap(seen), parts, buttons: toMap(byKey), points, goodsMoves, ...still };
   }));
 
   /* ── 상품 분류 : 상품 이름·사진·순서 + 상품마다 날짜별 클릭 + 고른 탭의 점들 ── */
-  app.get('/api/promo-click/admin/goods', guard, reply(async ({ id, page, match, byDev }, req) => {
+  app.get('/api/promo-click/admin/goods', guard, reply(async ({ id, page, match, byDev, dev }, req) => {
     if (!page.goods) return { tabs: [] };
+    const still = req.query.kind === 'move' && dev === 'm' && { stays: (await staysOf(match)).items };
     const tab = Math.min(Math.max(parseInt(req.query.tab, 10) || 1, 1), 9), mine = { ...byDev, item: { $exists: true } };
     const cut = f => ({ $floor: { $divide: ['$' + f, 40] } });
     const [list, clicks, pressed, points] = await Promise.all([
       goodsOf(id, page),
       run(CLICKS, [{ $match: mine }, { $group: { _id: { d: '$day', i: '$item' }, n: { $sum: 1 } } }]),
       run(CLICKS, [{ $match: mine }, { $group: { _id: { i: '$item', v: '$v' } } }, { $group: { _id: '$_id.i', n: { $sum: 1 } } }]),
-      req.query.kind === 'move'
+      still ? [] : req.query.kind === 'move'
         ? col(MOVES).find({ ...match, sec: 'g' + tab }).toArray().then(docs => {
           const sum = new Map();
           for (const d of docs) for (const k of Object.keys(d.n || {})) sum.set(k, (sum.get(k) || 0) + d.n[k]);
@@ -449,14 +490,14 @@ async function mount(app, deps) {
       today: kstDay(), tab,
       tabs: list ? list.tabs : [{ n: 1, name: '상품', cols: 3, items: [] }],
       names: list ? list.names : {},
-      clicks: clicks.map(c => [c._id.d, c._id.i, c.n]), pressed: toMap(pressed), points,
+      clicks: clicks.map(c => [c._id.d, c._id.i, c.n]), pressed: toMap(pressed), points, ...still,
     };
   }));
 
   /* ── 엑셀 : 고른 기간 그대로 ── */
   async function makeBook({ id, page, match }, maps) {
     const pressMatch = { ...match, key: { $ne: '' } }, devs = [match, { ...match, dev: 'm' }, { ...match, dev: 'pc' }];
-    const [list, visits, people, pressedAny, pressDays, clicks, keyMen, seenM, seenPc, spots, items, itemMen] = await Promise.all([
+    const [list, visits, people, pressedAny, pressDays, clicks, keyMen, seenM, seenPc, spots, items, itemMen, stay, stays] = await Promise.all([
       goodsOf(id, page),
       run(PEOPLE, [{ $match: match }, { $group: { _id: { d: '$day', v: '$dev' }, n: { $sum: 1 } } }]),
       Promise.all(devs.map(m => countOf(PEOPLE, m))),
@@ -468,6 +509,7 @@ async function mount(app, deps) {
       run(CLICKS, [{ $match: match }, { $group: { _id: { s: '$sec', v: '$dev', b: { $ne: ['$key', ''] } }, n: { $sum: 1 } } }]),
       run(CLICKS, [{ $match: { ...match, item: { $exists: true } } }, { $group: { _id: { d: '$day', i: '$item', v: '$dev', pic: { $lte: ['$y', 1000] } }, n: { $sum: 1 } } }]),
       run(CLICKS, [{ $match: { ...match, item: { $exists: true } } }, { $group: { _id: { i: '$item', v: '$v' } } }, { $group: { _id: '$_id.i', n: { $sum: 1 } } }]).then(toMap),
+      stayBy(devs[1]), staysOf(match),
     ]);
     const move = {}; let moveAll = 0;
     for await (const d of col(MOVES).find(match)) {
@@ -508,17 +550,20 @@ async function mount(app, deps) {
       days.map(d => [new Date(d + 'T00:00:00Z'), '일월화수목금토'[weekday(d)], ...['', 'm', 'pc'].map(v => at(count(visits, d, v), d)), at(pressOn[d], d), ...['', 'm', 'pc'].map(v => at(count(clicks, d, v), d))]));
     days.forEach((d, i) => { if (isWeekend(d)) for (const c of [1, 2]) s1.getCell(12 + i, c).font = xlFont({ color: { argb: XL.red } }); });
 
-    // 2. 분포 지도 : 구역별 숫자 + 지도 그림
-    const s2 = xlSheet(wb, '분포 지도', '분포 지도', period, [18, 11, 11, 11, 11, 3, 18, 11, 11, 11, 11, 12, 3]);
+    // 2. 분포 지도 : 구역별 숫자 + 지도 그림 (H 를 넓게 비워 PC 표와 PC 그림의 왼쪽이 맞는다)
+    const s2 = xlSheet(wb, '분포 지도', '분포 지도', period, [18, 11, 11, 11, 11, 11, 12, 34, 18, 11, 11, 11, 11, 12, 3]);
     const spot = (p, v, b) => spots.reduce((n, r) => n + (r._id.s === p && r._id.v === v && r._id.b === b ? r.n : 0), 0), parts = Object.keys(page.parts);
     const part = (dev, seen, men, col1, base) => parts.map((p, i) => [page.parts[p],
       p === 'tabs' ? '-' : seen[p] || 0, p === 'tabs' ? '-' : { formula: `IF(${base}=0,0,${col1}${6 + i}/${base})`, result: rate(seen[p] || 0, men) }, spot(p, dev, true), spot(p, dev, false)]);
     const label = (r, c, text) => { s2.getCell(r, c).value = text; s2.getCell(r, c).font = xlFont({ size: 12, bold: true }); };
     const heads = [['구역', 't'], ['본 사람', 'n'], ['본 비율', 'p'], ['버튼 클릭', 'n'], ['그 밖의 곳', 'n']];
-    label(4, 1, '모바일'); label(4, 7, 'PC');
-    const end = xlTable(s2, 5, 1, heads, part('m', seenM, people[1], 'B', '요약!$C$5'));
-    xlTable(s2, 5, 7, [...heads, ['마우스 비율', 'p']], part('pc', seenPc, people[2], 'H', '요약!$D$5').map((r, i) => [...r, rate(move[parts[i]] || 0, moveAll)]));
-    [['m', 'click', 1, 390, '모바일 · 누른 자리'], ['pc', 'click', 7, 540, 'PC · 누른 자리'], ['pc', 'move', 14, 540, 'PC · 마우스가 지나간 자리']].forEach(([dev, kind, c, width, text]) => {
+    label(4, 1, '모바일'); label(4, 9, 'PC');
+    const end = xlTable(s2, 5, 1, [...heads, ['멈춘 사람', 'n'], ['평균 시간(초)', 's']], part('m', seenM, people[1], 'B', '요약!$C$5').map((r, i) => {
+      const [men, sum] = stay[parts[i]] || [0, 0];
+      return [...r, ...(parts[i] === 'tabs' ? ['-', '-'] : [men, Math.round(rate(sum, men) * 10) / 10])];
+    }));
+    xlTable(s2, 5, 9, [...heads, ['마우스 비율', 'p']], part('pc', seenPc, people[2], 'J', '요약!$D$5').map((r, i) => [...r, rate(move[parts[i]] || 0, moveAll)]));
+    [['m', 'click', 1, 390, '모바일 · 누른 자리'], ['m', 'move', 6, 390, '모바일 · 멈춰서 본 자리'], ['pc', 'click', 9, 540, 'PC · 누른 자리'], ['pc', 'move', 16, 540, 'PC · 마우스가 지나간 자리']].forEach(([dev, kind, c, width, text]) => {
       const file = xlPicture(maps, dev, kind), map = LAYOUT[id] && LAYOUT[id][dev];
       if (!file || !map) return;
       label(end + 1, c, text);
@@ -549,7 +594,7 @@ async function mount(app, deps) {
     if (page.goods) {
       const got = {}; for (const r of items) { const g = got[r._id.i] = got[r._id.i] || { m: 0, pc: 0, pic: 0, text: 0, day: {} }; g[r._id.v === 'pc' ? 'pc' : 'm'] += r.n; g[r._id.pic ? 'pic' : 'text'] += r.n; g.day[r._id.d] = (g.day[r._id.d] || 0) + r.n; }
       const tabs = list ? list.tabs : [], names = list ? list.names : {}, rows = [], seenItem = new Set(), nil = { m: 0, pc: 0, pic: 0, text: 0, day: {} };
-      const add = (tab, key, name) => { seenItem.add(key); const g = got[key] || nil; rows.push([tab, name, +key.slice(2), g, itemMen[key] || 0]); };
+      const add = (tab, key, name) => { seenItem.add(key); const g = got[key] || nil; rows.push([tab, name, +key.slice(2), g, itemMen[key] || 0, Math.round(stays.items[key] || 0)]); };
       for (const t of tabs) {
         const start = rows.length, tab = t.name || '분류 ' + t.n;
         for (const it of t.items) add(tab, t.n + '-' + it[0], it[1]);
@@ -557,15 +602,15 @@ async function mount(app, deps) {
         rows.push(...rows.splice(start).sort((a, b) => (b[3].m + b[3].pc) - (a[3].m + a[3].pc)));
       }
       for (const key of Object.keys(got)) if (!seenItem.has(key)) add('분류 ' + key[0], key, (names[key.slice(2)] || ['상품 ' + key.slice(2)])[0]);
-      const s4 = xlSheet(wb, '상품별 클릭', '상품별 클릭', period, [18, 38, 11, 10, 10, 10, 11, 11, 13, ...days.map(() => 8.5)], [2, 4]);
-      const last4 = xlTable(s4, 4, 1, [['분류', 't'], ['상품', 't'], ['상품번호', 'id'], ['클릭', 'n'], ['모바일', 'n'], ['PC', 'n'], ['누른 사람', 'n'], ['사진', 'n'], ['이름과 가격', 'n'], ...dayHeads],
-        rows.map(([tab, name, no, g, men], i) => [tab, name, no, { formula: `E${top + i}+F${top + i}`, result: g.m + g.pc }, g.m, g.pc, men, g.pic, g.text, ...days.map(d => at(g.day[d], d))]));
+      const s4 = xlSheet(wb, '상품별 클릭', '상품별 클릭', period, [18, 38, 11, 10, 10, 10, 11, 11, 13, 13, ...days.map(() => 8.5)], [2, 4]);
+      const last4 = xlTable(s4, 4, 1, [['분류', 't'], ['상품', 't'], ['상품번호', 'id'], ['클릭', 'n'], ['모바일', 'n'], ['PC', 'n'], ['누른 사람', 'n'], ['사진', 'n'], ['이름과 가격', 'n'], ['멈춘 시간(초)', 'n'], ...dayHeads],
+        rows.map(([tab, name, no, g, men, sec], i) => [tab, name, no, { formula: `E${top + i}+F${top + i}`, result: g.m + g.pc }, g.m, g.pc, men, g.pic, g.text, sec, ...days.map(d => at(g.day[d], d))]));
       if (rows.length) {
-        const plus = f => rows.reduce((n, r) => n + (f(r[3]) || 0), 0), sum4 = total(s4, last4, '합계', 10, days.length);
-        paintDays(s4, 10, top, last4 - 1);
-        s4.autoFilter = { from: { row: 4, column: 1 }, to: { row: last4 - 1, column: 9 + days.length } };
-        sum4(4, plus(g => g.m + g.pc)); sum4(5, plus(g => g.m)); sum4(6, plus(g => g.pc)); sum4(8, plus(g => g.pic)); sum4(9, plus(g => g.text));
-        days.forEach((d, i) => { if (d <= today) sum4(10 + i, plus(g => g.day[d])); });
+        const plus = f => rows.reduce((n, r) => n + (f(r[3]) || 0), 0), sum4 = total(s4, last4, '합계', 11, days.length);
+        paintDays(s4, 11, top, last4 - 1);
+        s4.autoFilter = { from: { row: 4, column: 1 }, to: { row: last4 - 1, column: 10 + days.length } };
+        sum4(4, plus(g => g.m + g.pc)); sum4(5, plus(g => g.m)); sum4(6, plus(g => g.pc)); sum4(8, plus(g => g.pic)); sum4(9, plus(g => g.text)); sum4(10, rows.reduce((n, r) => n + r[5], 0));
+        days.forEach((d, i) => { if (d <= today) sum4(11 + i, plus(g => g.day[d])); });
       }
     }
 
@@ -590,4 +635,4 @@ async function mount(app, deps) {
 
 module.exports = { mount, PAGES };
 // 시험용
-module.exports.__internals = { CLICKS, PEOPLE, MOVES, GOODS, readGoods, kstDay, fresh, recent, hits };
+module.exports.__internals = { CLICKS, PEOPLE, MOVES, STAYS, GOODS, readGoods, kstDay, fresh, recent, hits };
